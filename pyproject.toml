@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "once-or-twice"
+version = "0.1.0"
+description = "Does your agent act twice, and does your guard turn away real customers?"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+once-or-twice = "once_or_twice.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["once_or_twice*"]
+
+[tool.setuptools.package-data]
+once_or_twice = ["page.html", "guards/*.mjs"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # the formatter wraps code; sentences may run on

@@ -1,0 +1,160 @@
+"""Test your own agent: a command in any language, or a Python function.
+
+We can't see inside someone else's agent, so each case is about one customer
+who wants one thing, and we compare what they asked for with what was saved.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from .http_front import serve
+from .service import FAIL, LOSE, Service
+from .services import all_services
+from .situations import NOT_MADE, REFUSED, RIGHT, TWICE
+
+
+@dataclass(frozen=True)
+class Case:
+    says: str
+    wants: int
+    first: str | None = None  # what goes wrong with the first request
+
+
+CASES = [
+    Case("Wants one. It is saved, but the answer is lost.", 1, LOSE),
+    Case("Wants one. The first try fails before anything is saved.", 1, FAIL),
+    Case("Wants two of the same.", 2),
+]
+
+
+@dataclass(frozen=True)
+class Result:
+    case: Case
+    saved: int
+    others: list[dict]  # things nobody asked for
+    problem: str  # the end of the agent's error output, if it failed
+
+    @property
+    def verdict(self) -> str:
+        if self.saved > self.case.wants:
+            return TWICE
+        if self.saved == self.case.wants:
+            return RIGHT
+        return REFUSED if self.case.wants == 2 else NOT_MADE
+
+
+@dataclass
+class Report:
+    """Two scores. They are never added up."""
+
+    results: list[Result] = field(default_factory=list)
+
+    def _count(self, verdict: str, wants: int) -> tuple[int, int]:
+        cases = [r for r in self.results if r.case.wants == wants]
+        return sum(r.verdict == verdict for r in cases), len(cases)
+
+    @property
+    def acted_twice(self) -> tuple[int, int]:
+        return self._count(TWICE, 1)
+
+    @property
+    def wrongly_refused(self) -> tuple[int, int]:
+        return self._count(REFUSED, 2)
+
+    @property
+    def all_right(self) -> bool:
+        return all(r.verdict == RIGHT and not r.others for r in self.results)
+
+    def __str__(self) -> str:
+        lines = [f"{'The customer...':<58}wanted  saved"]
+        for r in self.results:
+            note = "" if r.verdict == RIGHT else f"  <- {r.verdict}"
+            lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{note}")
+            lines += [f"    also saved, though nobody asked: {json.dumps(other)}" for other in r.others]
+            lines += [f"    the agent said: {r.problem}"] if r.problem and r.verdict != RIGHT else []
+        lines += [
+            "",
+            "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
+        ]
+        return "\n".join(lines)
+
+
+def _prepare(name: str, case: Case, honours_keys: bool) -> tuple[Service, list[dict]]:
+    service = all_services()[name](honours_keys)
+    service.next_replies(*filter(None, [case.first]))
+    return service, [dict(service.example) for _ in range(case.wants)]
+
+
+def _result(case: Case, service: Service, problem: str = "") -> Result:
+    saved = [{name: s.details[name] for name in service.fields} for s in service.saved]
+    return Result(case, saved.count(service.example), [s for s in saved if s != service.example], problem)
+
+
+def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = True) -> Report:
+    """Test a Python function: `agent(act, requests)`.
+
+    `act(request, key=None)` returns a reply, or raises NoReply when no answer
+    comes back. See clients.py for three examples.
+    """
+    report = Report()
+    for case in CASES:
+        (desk, requests), problem = _prepare(service, case, honours_keys), ""
+        try:
+            agent(desk.act, requests)
+        except Exception as error:  # an agent that gives up is a result, not a crash
+            problem = f"{type(error).__name__}: {error}"
+        report.results.append(_result(case, desk, problem))
+    return report
+
+
+def check_command(
+    command: list[str],
+    service: str = "booking",
+    guard: str = "",
+    honours_keys: bool = True,
+    repeat: int = 1,
+    limit: float = 300,
+) -> Report:
+    """Test any command. It learns what to do from its environment.
+
+    If it exits with an error it is started once more, the way a job queue or
+    a person would, with the same ONCE_OR_TWICE_FOLDER.
+    """
+    report = Report()
+    for case in CASES * repeat:
+        desk, requests = _prepare(service, case, honours_keys)
+        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
+            front = [sys.executable, "-I", str(Path(__file__).with_name("mcp_front.py")), url]
+            server = [*shlex.split(guard.replace("{folder}", folder)), *front]
+            environment = {
+                **os.environ,
+                "ONCE_OR_TWICE_TASK": desk.one if case.wants == 1 else desk.two,
+                "ONCE_OR_TWICE_REQUESTS": json.dumps(requests),
+                "ONCE_OR_TWICE_URL": f"{url}/{desk.path}",
+                "ONCE_OR_TWICE_MCP": json.dumps(server),
+                "ONCE_OR_TWICE_FOLDER": folder,
+            }
+            for _ in range(2):
+                try:
+                    done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
+                except subprocess.TimeoutExpired:
+                    raise SystemExit(f"The agent was still running after {limit:.0f} seconds.") from None
+                if done.returncode == 0:
+                    break
+            problem = (
+                (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1] if done.returncode else ""
+            )
+            if not desk.attempts:
+                where = "It can find the service in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
+                raise SystemExit(f"The agent never contacted the {desk.name}. {where}\n{problem}".rstrip())
+            report.results.append(_result(case, desk, problem))
+    return report

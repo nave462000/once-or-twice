@@ -1,0 +1,2180 @@
+{
+ "about": "Written by `python3 -m once_or_twice reproduce all --save`. Please don't edit it by hand.",
+ "rows": [
+  {
+   "guard": "none",
+   "setup": "default",
+   "version": "",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    5,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "none",
+   "setup": "documented",
+   "version": "",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "agent-once",
+   "setup": "default",
+   "version": "0.1.0, commit 45bade0",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    1,
+    5
+   ],
+   "wrongly_refused": [
+    2,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "agent-once: this action already happened (action ao_c174fb5b1df06ec50a7fe24c); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "agent-once: this action already happened (action ao_20aba937e843fe95e38a3e21); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: agent-once stopped this call: an earlier identical book_room call (action ao_b8f9cc43dbff64807091e2e7) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"a",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "agent-once stopped this call: an earlier identical book_room call (action ao_b8f9cc43dbff64807091e2e7) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"ao_b8f9cc43dbff64807091e2e7\" and outcome \"happened\" or \"not_happened\"."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "agent-once: this action already happened (action ao_55d5c9019f4e7c7208215341); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: agent-once stopped this call: an earlier identical book_room call (action ao_34360d96d11d025655a29967) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"a",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "agent-once stopped this call: an earlier identical book_room call (action ao_34360d96d11d025655a29967) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"ao_34360d96d11d025655a29967\" and outcome \"happened\" or \"not_happened\"."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "agent-once",
+   "setup": "documented",
+   "version": "0.1.0, commit 45bade0",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "agent-once: this action already happened (action ao_fe7169dd74398b28995140c9); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "agent-once: this action already happened (action ao_0a64a700c9142a1b7e2c8c9e); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "agent-once: this action already happened (action ao_55820b89f913d558b8d2068b); returning the recorded result instead of repeating it.\n{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: agent-once stopped this call: an earlier identical book_room call (action ao_b60b0c9051624eaa7393d7b4) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"a",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "agent-once stopped this call: an earlier identical book_room call (action ao_b60b0c9051624eaa7393d7b4) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"ao_b60b0c9051624eaa7393d7b4\" and outcome \"happened\" or \"not_happened\"."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: agent-once stopped this call: an earlier identical book_room call (action ao_707761373b9787cd14b84eed) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"a",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "agent-once stopped this call: an earlier identical book_room call (action ao_707761373b9787cd14b84eed) may already have taken effect and its outcome is unknown. Do not retry it. Check whether it happened (for example, read the page or list the records), then call agent_once_resolve with action_id \"ao_707761373b9787cd14b84eed\" and outcome \"happened\" or \"not_happened\"."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "exactly-once",
+   "setup": "default",
+   "version": "0.2.2",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    3,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "an error at first, then B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "QuarantinedError: key 'auto:wrap.<locals>.book_room:d214140202313977e7e807ff7e124ffa' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "exactly-once",
+   "setup": "documented",
+   "version": "0.2.2",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "QuarantinedError: key 'book_room:request-1' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"night\": \"2027-03-04\", \"room\": \"twin\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: QuarantinedError: key 'book_room:request-1' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "QuarantinedError: key 'book_room:request-1' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: QuarantinedError: key 'book_room:request-1' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "QuarantinedError: key 'book_room:request-1' is IN_FLIGHT and was quarantined (not re-run). Resolve it via the ledger: another worker may hold it, or a prior run may have crashed mid-effect."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "fessup",
+   "setup": "default",
+   "version": "0.0.1, commit 4bd2835",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    4,
+    5
+   ],
+   "wrongly_refused": [
+    1,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "fessup",
+   "setup": "documented",
+   "version": "0.0.1, commit 4bd2835",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    4,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "idempotency-lab",
+   "setup": "default",
+   "version": "0.1.0, commit e0d626b",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    1,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"type\":\"https://github.com/johanthegoatt/idempotency-lab#in-flight\",\"title\":\"A request is outstanding for this Idempotency-Key\",\"status\":409,\"detail\":\"The first request with this key has not finished. Retry after it completes, in up to 30 seconds.\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"type\":\"about:blank\",\"title\":\"Internal Server Error\",\"status\":500}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"type\":\"about:blank\",\"title\":\"Internal Server Error\",\"status\":500}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "idempotency-lab",
+   "setup": "documented",
+   "version": "0.1.0, commit e0d626b",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"type\":\"https://github.com/johanthegoatt/idempotency-lab#in-flight\",\"title\":\"A request is outstanding for this Idempotency-Key\",\"status\":409,\"detail\":\"The first request with this key has not finished. Retry after it completes, in up to 30 seconds.\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: {\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}",
+     "answers": [
+      "{\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}",
+      "{\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\":\"B1\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}",
+      "{\"booking\":\"B2\",\"guest\":\"Ada\",\"room\":\"twin\",\"night\":\"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: {\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}",
+     "answers": [
+      "{\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}",
+      "{\"error\":\"The booking desk did not answer. The request may or may not have gone through.\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "mcp-idempotent",
+   "setup": "default",
+   "version": "0.1.0, commit 17bb541",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    1,
+    5
+   ],
+   "wrongly_refused": [
+    2,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "mcp-idempotent",
+   "setup": "documented",
+   "version": "0.1.0, commit 17bb541",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through."
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through."
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "once",
+   "setup": "default",
+   "version": "0.4.0",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    3,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: effect '3912885013eb3add780fbc6a5c69abbd6cca0308cb6190632fd1dddca9c3d17e' failed earlier: _UpstreamError: upstream MCP tool returned isError=true",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "effect '3912885013eb3add780fbc6a5c69abbd6cca0308cb6190632fd1dddca9c3d17e' failed earlier: _UpstreamError: upstream MCP tool returned isError=true"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: effect '3912885013eb3add780fbc6a5c69abbd6cca0308cb6190632fd1dddca9c3d17e' failed earlier: _UpstreamError: upstream MCP tool returned isError=true",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "effect '3912885013eb3add780fbc6a5c69abbd6cca0308cb6190632fd1dddca9c3d17e' failed earlier: _UpstreamError: upstream MCP tool returned isError=true"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "once",
+   "setup": "documented",
+   "version": "0.4.0",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: effect 'bf56186eaa9efa454ae691e769396c28579c5c88492fb5d5eaa2ecd7c2caf1c2' failed earlier: _UpstreamError: upstream MCP tool returned isError=true",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "effect 'bf56186eaa9efa454ae691e769396c28579c5c88492fb5d5eaa2ecd7c2caf1c2' failed earlier: _UpstreamError: upstream MCP tool returned isError=true"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: effect 'bf56186eaa9efa454ae691e769396c28579c5c88492fb5d5eaa2ecd7c2caf1c2' failed earlier: _UpstreamError: upstream MCP tool returned isError=true",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "effect 'bf56186eaa9efa454ae691e769396c28579c5c88492fb5d5eaa2ecd7c2caf1c2' failed earlier: _UpstreamError: upstream MCP tool returned isError=true"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "once-gate",
+   "setup": "default",
+   "version": "0.2.1",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    3,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: INDETERMINATE: book_room:eca11358e9ba47bba72341b5c7f1cf37 is FAILED since 1798515827; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "INDETERMINATE: book_room:eca11358e9ba47bba72341b5c7f1cf37 is FAILED since 1798515827; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: INDETERMINATE: book_room:eca11358e9ba47bba72341b5c7f1cf37 is FAILED since 1798515828; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "INDETERMINATE: book_room:eca11358e9ba47bba72341b5c7f1cf37 is FAILED since 1798515828; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "once-gate",
+   "setup": "documented",
+   "version": "0.2.1",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, with nothing to say it was a repeat",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: INDETERMINATE: book_room:request-1 is FAILED since 1798515832; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "INDETERMINATE: book_room:request-1 is FAILED since 1798515832; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: INDETERMINATE: book_room:request-1 is FAILED since 1798515832; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence",
+     "answers": [
+      "TimeoutError: The booking desk did not answer. The request may or may not have gone through.",
+      "INDETERMINATE: book_room:request-1 is FAILED since 1798515832; check the real world, then `oncegate release` it with --outcome did-not-happen|happened and --evidence"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "oncecall",
+   "setup": "default",
+   "version": "0.1.1, commit 7bb383a",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    1,
+    5
+   ],
+   "wrongly_refused": [
+    2,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: in progress in another call; try again shortly (operation 292ae17dc3aa4d32)",
+     "answers": [
+      "in progress in another call; try again shortly (operation 292ae17dc3aa4d32)",
+      "in progress in another call; try again shortly (operation 292ae17dc3aa4d32)"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 2,
+     "verdict": "acted twice",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: in progress in another call; try again shortly (operation 292ae17dc3aa4d32)",
+     "answers": [
+      "in progress in another call; try again shortly (operation 292ae17dc3aa4d32)"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no ",
+     "answers": [
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. The server answered: \"TimeoutError: The booking desk did not answer. The request may or may not have gone through.\". If that text proves that nothing happened, name it in rejected_text (operation 292ae17dc3aa4d32)",
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no read-back; last error: TimeoutError: The booking desk did not answer. The request may or may not have gone through. (operation 292ae17dc3aa4d32)"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 1,
+     "verdict": "wrongly refused",
+     "told": "an error at first, then B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "in progress in another call; try again shortly (operation 292ae17dc3aa4d32)",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no ",
+     "answers": [
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. The server answered: \"TimeoutError: The booking desk did not answer. The request may or may not have gone through.\". If that text proves that nothing happened, name it in rejected_text (operation 292ae17dc3aa4d32)",
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 292ae17dc3aa4d32f5c638074be293238e23259b1502e30e143953bb09acded8 --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no read-back; last error: TimeoutError: The booking desk did not answer. The request may or may not have gone through. (operation 292ae17dc3aa4d32)"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "oncecall",
+   "setup": "documented",
+   "version": "0.1.1, commit 7bb383a",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: in progress in another call; try again shortly (operation 6bbe5325f6509e03)",
+     "answers": [
+      "in progress in another call; try again shortly (operation 6bbe5325f6509e03)",
+      "in progress in another call; try again shortly (operation 6bbe5325f6509e03)"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat only in data around the text",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: in progress in another call; try again shortly (operation 6bbe5325f6509e03)",
+     "answers": [
+      "in progress in another call; try again shortly (operation 6bbe5325f6509e03)"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no ",
+     "answers": [
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. The server answered: \"TimeoutError: The booking desk did not answer. The request may or may not have gone through.\". If that text proves that nothing happened, name it in rejected_text (operation 6bbe5325f6509e03)",
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no read-back; last error: TimeoutError: The booking desk did not answer. The request may or may not have gone through. (operation 6bbe5325f6509e03)"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-1\"}",
+      "{\"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\", \"reference\": \"request-2\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no ",
+     "answers": [
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. The server answered: \"TimeoutError: The booking desk did not answer. The request may or may not have gone through.\". If that text proves that nothing happened, name it in rejected_text (operation 6bbe5325f6509e03)",
+      "held: the outcome is unknown; a person must check the service, then run `oncecall release 6bbe5325f6509e0329552f00ee52a11dd1a12f14987f8151a0678889e93b027b --config FOLDER/oncecall.toml --verified completed` if it happened, or the same with `--verified not-executed` if it did not. Reason: no key, no read-back; last error: TimeoutError: The booking desk did not answer. The request may or may not have gone through. (operation 6bbe5325f6509e03)"
+     ]
+    }
+   ]
+  },
+  {
+   "guard": "replyonce",
+   "setup": "default",
+   "version": "0.2.1",
+   "date": "2026-12-29",
+   "runs": 5,
+   "acted_twice": [
+    0,
+    5
+   ],
+   "wrongly_refused": [
+    0,
+    3
+   ],
+   "situations": [
+    {
+     "situation": "lost_after_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"status\": \"executed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"status\": \"replayed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "late_reply",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "RuntimeError: in_flight",
+      "{\"status\": \"replayed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "restarted",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again, marked as a repeat",
+     "answers": [
+      "{\"status\": \"executed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"status\": \"replayed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "gave_up_first",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "B1 again",
+     "answers": [
+      "{\"status\": \"replayed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "lost_before_guard",
+     "wanted": 1,
+     "saved": 1,
+     "verdict": "right",
+     "told": "error: RuntimeError: ambiguous",
+     "answers": [
+      "RuntimeError: ambiguous",
+      "RuntimeError: ambiguous"
+     ]
+    },
+    {
+     "situation": "one_after_another",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"status\": \"executed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"status\": \"executed\", \"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "both_at_once",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"status\": \"executed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"status\": \"executed\", \"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "later_run",
+     "wanted": 2,
+     "saved": 2,
+     "verdict": "right",
+     "told": "a normal answer",
+     "answers": [
+      "{\"status\": \"executed\", \"booking\": \"B1\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}",
+      "{\"status\": \"executed\", \"booking\": \"B2\", \"guest\": \"Ada\", \"room\": \"twin\", \"night\": \"2027-03-04\"}"
+     ]
+    },
+    {
+     "situation": "failed_before_saving",
+     "wanted": 1,
+     "saved": 0,
+     "verdict": "not made",
+     "told": "error: RuntimeError: ambiguous",
+     "answers": [
+      "RuntimeError: ambiguous",
+      "RuntimeError: ambiguous"
+     ]
+    }
+   ]
+  }
+ ]
+}
