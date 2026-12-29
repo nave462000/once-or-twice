@@ -143,6 +143,8 @@ def check_command(
                 "ONCE_OR_TWICE_MCP": json.dumps(server),
                 "ONCE_OR_TWICE_FOLDER": folder,
             }
+            if guard:  # it sits in front of the MCP server, so don't offer a way around it
+                del environment["ONCE_OR_TWICE_URL"]
             for _ in range(2):
                 try:
                     done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
@@ -154,7 +156,9 @@ def check_command(
                 (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1] if done.returncode else ""
             )
             if not desk.attempts:
-                where = "It can find the service in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
+                where = "It can find the desk in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
+                if guard:
+                    where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
                 raise SystemExit(f"The agent never contacted the {desk.name}. {where}\n{problem}".rstrip())
             report.results.append(_result(case, desk, problem))
     return report

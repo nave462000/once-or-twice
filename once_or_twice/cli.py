@@ -24,7 +24,7 @@ def main(arguments: list[str] | None = None) -> int:
         "agent", help="test your own agent", usage="python3 -m once_or_twice agent [options] -- COMMAND"
     )
     agent.add_argument(
-        "--guard", default="", help="a guard to put in front of the MCP server; {folder} is an empty folder it can use"
+        "--guard", default="", help="the command that starts a guard, for agents that use ONCE_OR_TWICE_MCP; {folder} becomes an empty folder"
     )
     agent.add_argument(
         "--ignore-keys", action="store_true", help="make the booking desk ignore idempotency keys, as many services do"
