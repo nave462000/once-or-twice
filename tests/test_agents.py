@@ -81,6 +81,11 @@ class Commands(TestCase):
         guard = f"{sys.executable} {HERE / 'toy_proxy.py'} 'compares details' {{folder}} --"
         self.assertEqual(check_command(python(SPEAKS_MCP), guard=guard).wrongly_refused, (1, 1))
 
+    def test_an_agent_cannot_go_around_the_guard(self):
+        """Over HTTP the guard would never see it, and the result would look normal."""
+        with self.assertRaisesRegex(SystemExit, "that is where the guard sits"):
+            check_command([sys.executable, str(EXAMPLES / "corrected.py")], guard="no-such-guard proxy --")
+
     def test_an_agent_that_never_calls(self):
         with self.assertRaisesRegex(SystemExit, "never contacted the booking desk"):
             check_command(python("print('hello')"))

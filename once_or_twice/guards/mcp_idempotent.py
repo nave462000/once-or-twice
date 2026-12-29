@@ -24,7 +24,7 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="The proxy with no options.",
             caller_must="Nothing.",
             if_nothing_was_saved=AFTER_AN_ERROR,
@@ -32,7 +32,7 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
+            ids=True,
             how="The caller sends an idempotency-key in _meta, and the proxy keeps its records in Redis. We ran it from "
             "source, because at this commit the built command stops when asked for Redis.",
             caller_must="Send one idempotency-key per customer request, the same on every retry. Surviving a restart "
@@ -53,5 +53,5 @@ def command(setup, folder, server, tool):
     return [*run, "--store", "redis", "--redis-url", str(folder / "redis.sock"), "--", *server]
 
 
-def add_name(params, name):
-    params["_meta"] = {"idempotency-key": name}
+def add_id(params, request_id):
+    params["_meta"] = {"idempotency-key": request_id}

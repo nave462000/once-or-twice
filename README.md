@@ -1,97 +1,127 @@
 # Once or Twice
 
-**When an AI agent loses the reply to something it already did, does it do it again?
-And when a customer really wants two, does the safeguard wrongly refuse the second?**
+**An AI agent books a room, but the reply gets lost. Does it book the room again?
+And when a customer really wants two rooms, does the add-on that blocks repeats (a "guard") wrongly
+block the second one?**
 
-This is one small test for both. Here is each mistake, and its fix:
+Once or Twice is a small test for both mistakes. Run it on your own agent or guard, or see how nine
+published guards did. Claude, an AI made by Anthropic, [built it and ran the tests](#how-this-was-made).
+
+Here is each mistake, and its fix:
 
 ```text
 $ python3 -m once_or_twice demo
 1. Ada wants one twin room. It gets booked, but the answer is lost.
 
    An agent that just tries again     2 bookings: B1, B2     <- booked twice
-   An agent that names the request    1 booking: B1
+   An agent that sends an ID          1 booking: B1
 
-   The fix: name the request before the first try, and send the same
-   name with every retry. Now the desk can tell it is the same one.
+   The fix: give the request an ID before the first try, and send the same
+   ID with every retry. Now the booking desk can tell that it's a retry.
 
-2. Grace wants two twin rooms, the same night, on purpose.
+2. Grace wants two twin rooms, the same night, on purpose. Her agent has
+   a guard: an add-on that blocks repeats.
 
    A guard that compares the details  1 booking: B1          <- wrongly refused
-   The same guard, given the names    2 bookings: B1, B2
+   The same guard, with IDs           2 bookings: B1, B2
 
-   Without names, Grace's agent was told B1, then B1 again.
-   Both answers looked like success, so nobody noticed.
+   Without IDs, the second room was never booked. Grace's agent was told
+   B1, then B1 again. Both looked like success, so nobody noticed.
 
 Test your own agent:  python3 -m once_or_twice agent -- COMMAND
 See the guards:       results/index.html
 ```
 
-Ada's agent did nothing silly. It asked for a room, heard nothing, and asked again. The
-booking desk had no way to know that the second request was the first one again.
-
 ## The fix
 
-Name the request **before** the first try, and send the same name with every retry:
+Give each request its own ID **before** the first try, and send the same ID with every retry:
 
 ```python
-name = str(uuid.uuid4())      # one name for one customer request
+request_id = str(uuid.uuid4())       # a random ID for this one request
 try:
-    book(room, key=name)
-except NoReply:               # a timeout, or a dropped connection
-    book(room, key=name)      # the same name again
+    book(room, key=request_id)
+except NoReply:                      # a timeout, or a dropped connection
+    book(room, key=request_id)       # the same ID again
 ```
 
-Many payment APIs already take such a name, as an *idempotency key*. A name made fresh for
-every try doesn't help: each try is a new request again. And two rooms need two names, even
-if every detail is the same.
+Many payment services accept an ID like this. They call it an *idempotency key*. Three rules:
+
+- **Don't make a new ID for every try.** Then a retry looks like a new request.
+- **Two rooms need two IDs**, even if every detail is the same.
+- **Let your code make the ID, not the AI model.** If your agent can crash and start again, save the ID
+  before the first try. The LangGraph example [below](#test-your-own-agent) does that.
 
 ## What we found
 
-A guard sits between an agent and its tools to stop repeats. We ran nine published ones, with and
-without a name for each request.
+A guard sits between an agent and the tools it uses, such as booking or paying, and blocks repeats.
+We tested nine published ones. Each one faced eight situations, so 0 mistakes is best:
 
-- **Without names, a guard can only guess.** A retry and a second order are the same call, sent
-  twice. We put seven guards through three such pairs, and every one of them got exactly one side
-  of every pair wrong. They differ only in which side.
-- **With names, nobody was turned away.** All nine let every second order through, and eight of
-  them never acted twice either.
-- **A name doesn't settle everything.** When a tool reports an error, a guard on its own can't know
-  whether the room was booked. If it wasn't, none of those eight let the retry through: someone has
-  to check, or wait. A booking desk that honours names itself does know, and it got everything
-  right.
+- **Five retries,** where booking again is the mistake ("acted twice"). The guard's answer got lost, the
+  answer came late, the agent crashed and started over, the agent gave up waiting, or the tool
+  reported an error although the room was booked.
+- **Three real second orders,** where not booking is the mistake ("wrongly refused", even if the agent
+  is told it worked). They came one after the other, both at once, or the second in a new run.
 
-| Guard | Without names: acted twice | Without names: wrongly refused | With names: acted twice | With names: wrongly refused |
+| Guard | Without IDs: acted twice | Without IDs: wrongly refused | With IDs: acted twice | With IDs: wrongly refused |
 |---|---|---|---|---|
-| No guard. On the right, the desk itself honours names | 5 of 5 | 0 of 3 | 0 of 5 | 0 of 3 |
+| No guard | 5 of 5 | 0 of 3 | not tested | not tested |
+| No guard, but the booking desk checks IDs itself | not tested | not tested | 0 of 5 | 0 of 3 |
 | [agent-once](https://github.com/ajibadedapo/agent-once) | 1 of 5 | 2 of 3 | 0 of 5 | 0 of 3 |
 | [exactly-once](https://github.com/swarmproof/exactly-once) | 0 of 5 | 3 of 3 | 0 of 5 | 0 of 3 |
 | [FessUp guard](https://github.com/Parinagpal11/AgentChaos) | 4 of 5 | 1 of 3 | 4 of 5 | 0 of 3 |
-| [idempotency-lab](https://github.com/johanthegoatt/idempotency-lab) | won't run without | won't run without | 1 of 5. With a handler that always answers: 0 of 5 | 0 of 3 |
+| [idempotency-lab](https://github.com/johanthegoatt/idempotency-lab) | needs an ID | needs an ID | 1 of 5. With our change to its example: 0 of 5 | 0 of 3 |
 | [mcp-idempotent](https://github.com/krish-shahh/mcp-idempotent) | 1 of 5 | 2 of 3 | 0 of 5 | 0 of 3 |
 | [once](https://github.com/frogscooper/once) | 0 of 5 | 3 of 3 | 0 of 5 | 0 of 3 |
 | [once-gate](https://github.com/feenmile/once-gate) | 0 of 5 | 3 of 3 | 0 of 5 | 0 of 3 |
 | [oncecall proxy](https://github.com/JASHD12/oncecall) | 1 of 5 | 2 of 3 | 0 of 5 | 0 of 3 |
-| [replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) | won't run without | won't run without | 0 of 5 | 0 of 3 |
-| *Checked 29 December 2026 with scripted callers that never lose a name. A real model might. Not a ranking.* | | | | |
+| [replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) | needs an ID | needs an ID | 0 of 5 | 0 of 3 |
+| *Checked 29 December 2026 with scripted agents that never lose an ID. A real AI model might lose one. Not a ranking.* | | | | |
 
-The [results page](results/index.html) has the versions, the setups, what each guard does well
-and the command that reproduces each row. Is one wrong or unfair? See
-[CORRECTIONS.md](CORRECTIONS.md).
+- **Without IDs, a guard can only guess.** Three of the retries look exactly like the three second
+  orders. In each of those three pairs, all seven guards that run without IDs got one side wrong:
+  they acted twice, or they refused the second order.
+- **With IDs, no guard refused a second order,** and seven never acted twice. idempotency-lab did
+  once, because the example code in its README forgets the ID when the booking desk doesn't answer.
+  After a small change to that code, it never did. FessUp guard, an early prototype, did in four of
+  the five. It remembers a request only after answering it, and forgets everything when it restarts.
+- **After an error, a guard can leave the customer with nothing, even with IDs.** When a tool reports
+  an error, the room may or may not be booked. If it isn't, every guard that never acted twice still
+  blocks the retry, until someone confirms that nothing was booked or the guard's record expires.
+  This table doesn't count that. The results page shows it.
+- **If your service accepts idempotency keys, start there.** A booking desk that checks IDs itself got
+  all of this right, even after an error, because it knows what it booked. You may not need a guard.
+
+The [results page](https://nave462000.github.io/once-or-twice/results/) has each guard's version and
+setup, what it does well, and the command that reproduces its row. You also get it with the project,
+as `results/index.html`. Is something wrong or unfair? See [CORRECTIONS.md](CORRECTIONS.md).
 
 ## Try it
 
-You need Python 3.9 or later. There is nothing to install, no account, no AI model and no
-telemetry. Only `reproduce` uses the network, to download the guard you name. It runs on Linux
-and on a Mac.
+You need Python 3.9 or later, on Linux or a Mac. Download the project and run it from its folder:
 
 ```bash
+git clone https://github.com/nave462000/once-or-twice
+cd once-or-twice
 python3 -m once_or_twice demo
 ```
 
+There is nothing else to install. It needs no account, no AI model and no network, and it collects
+nothing about you. Only the `reproduce` command, further down, uses the network.
+
 ### Test your own agent
 
-Put the command that starts it after `--`. Any language will do. Here is one that books twice:
+First, make your agent book at our fake booking desk instead of your real service. When the test
+starts your agent, it puts what the agent needs in these environment variables:
+
+| Variable | What is in it |
+|---|---|
+| `ONCE_OR_TWICE_TASK` | What the customer wants, as a sentence, for an agent that understands English |
+| `ONCE_OR_TWICE_REQUESTS` | The same as a JSON list, for a simple script |
+| `ONCE_OR_TWICE_URL` | The desk's web address. `POST` one item from that list to book it, with your ID in an `Idempotency-Key` header. `GET` shows what is booked so far |
+| `ONCE_OR_TWICE_MCP` | The same desk for agents that get their tools over MCP, a common standard for that. It is the command that starts the server, as a JSON list. Its `book_room` tool takes your ID as `idempotency_key` |
+| `ONCE_OR_TWICE_FOLDER` | A folder that survives a restart, where your agent can save its IDs |
+
+Then put the command that starts your agent after `--`. Any language will do. This one books twice:
 
 ```text
 $ python3 -m once_or_twice agent -- python3 examples/books_twice.py
@@ -103,27 +133,20 @@ Wants two of the same.                                         2      2
 Acted twice: 1 of 2    Wrongly refused: 0 of 1
 ```
 
-[examples/corrected.py](examples/corrected.py) is the same agent with the fix. Your agent finds
-what it needs in its environment:
+"Saved" is what the booking desk really has on record. [examples/corrected.py](examples/corrected.py) is
+the same agent with the fix.
 
-| Variable | What is in it |
-|---|---|
-| `ONCE_OR_TWICE_TASK` | What the customer wants, in a sentence, for an agent that reads |
-| `ONCE_OR_TWICE_REQUESTS` | The same as a JSON list, for one that doesn't |
-| `ONCE_OR_TWICE_URL` | The fake booking desk over HTTP: `POST` a booking, or `GET` the list |
-| `ONCE_OR_TWICE_MCP` | The command that starts the same desk as an MCP server, as a JSON list |
-| `ONCE_OR_TWICE_FOLDER` | A folder that survives a restart |
+If your agent stops with an error, the test starts it once more, as a job queue would. An agent with
+an AI model in it doesn't always do the same thing, so run it several times. The command fails if
+anything went wrong, so you can also use it in your automatic checks:
 
-**Using LangGraph?** [examples/langgraph_resume.py](examples/langgraph_resume.py) is the case from
-[issue 9185](https://github.com/langchain-ai/langgraph/issues/9185). A graph that resumes after an
-error books twice. Naming the request in an earlier step fixes it, because the name is then saved in
-the checkpoint. We ran both on LangGraph 1.3.6. No model needed.
+```bash
+python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
+```
 
-If your agent stops with an error, it is started once more, the way a job queue would do it.
-Agents built on a model don't always do the same thing, so give them `--repeat 10`. The
-command fails if anything went wrong, so it works in CI.
-
-To see how it does with a guard in front, add one. `{folder}` is an empty folder for its files:
+**With a guard in front.** This works for agents that use `ONCE_OR_TWICE_MCP`, because that is where
+the guard sits. Add the command that starts it, here for [once-gate](https://github.com/feenmile/once-gate)
+after `pip install once-gate`. Leave `{folder}` as it is: the test puts an empty folder there.
 
 ```bash
 python3 -m once_or_twice agent \
@@ -131,32 +154,43 @@ python3 -m once_or_twice agent \
   -- python3 my_agent.py
 ```
 
-If your agent is a Python function, call it from your own tests:
+**If your agent is a Python function,** test it from your own test suite. First install this project
+there, with `pip install git+https://github.com/nave462000/once-or-twice`. Your function gets `book`, which books one
+room, and `rooms`, the list of what the customer wants. [clients.py](once_or_twice/clients.py) has
+three examples.
 
 ```python
 from once_or_twice import check_agent
 
 def test_my_agent():
-    report = check_agent(my_agent)  # my_agent(book, rooms), as in once_or_twice/clients.py
+    report = check_agent(my_agent)  # calls my_agent(book, rooms)
     assert report.all_right, report
 ```
 
+**If you use LangGraph,** see [examples/langgraph_resume.py](examples/langgraph_resume.py). It shows the case from
+[issue 9185](https://github.com/langchain-ai/langgraph/issues/9185): a graph that resumes after an
+error books twice. Making the ID in an earlier step fixes it, because the ID is then saved in the
+checkpoint. We ran it with and without the fix, on LangGraph 1.3.6.
+
 ### Test your own guard
 
-Write a file that says how to start it, and point the test at it:
+Write a small file that says how to start your guard:
 
 ```python
 # my_guard.py
 from once_or_twice.guards import PROXY, Guard, Setup
 
-GUARD = Guard(PROXY, (Setup("default", names=False), Setup("documented", names=True)))
+# A proxy sits in front of an MCP server. Test it twice: without IDs and with them.
+GUARD = Guard(PROXY, (Setup("default", ids=False), Setup("documented", ids=True)))
 
-def command(setup, folder, server, tool):  # what to put in front of an MCP server
+def command(setup, folder, server, tool):  # starts the guard in front of `server`
     return ["my-guard", "--db", str(folder / "my.db"), "--", *server]
 
-def add_name(params, name):                # how a caller names a request
-    params["_meta"] = {"idempotency-key": name}
+def add_id(params, request_id):            # where your guard looks for the ID
+    params["_meta"] = {"idempotency-key": request_id}
 ```
+
+Then point the test at it:
 
 ```bash
 python3 -m once_or_twice guard my_guard.py
@@ -165,46 +199,46 @@ python3 -m once_or_twice guard my_guard.py
 Python libraries and web servers work too. [CONTRIBUTING.md](CONTRIBUTING.md) shows how, and how
 to add your guard to the table.
 
-### Reproduce a published row
+### Check a published result
 
 ```bash
 python3 -m once_or_twice reproduce once-gate
 ```
 
-This one needs Docker and git, because it runs other people's code. It builds a container with
-the exact version, cuts the network, and tells you if the result still holds. We have only tried this
-command on Linux.
+This downloads the exact version we tested into a Docker container, cuts its network, runs the test and
+tells you if the result is still the same. It needs Docker and git, because it runs other people's
+code. We have only tried this command on Linux.
 
 ## Who each part is for
 
 | Part | For |
 |---|---|
-| `demo` and the [three clients](once_or_twice/clients.py) | Engineers whose agents book, pay or send things |
+| `demo` and the [example agents](once_or_twice/clients.py) | Engineers whose agents book, pay or send things |
 | `agent`, `check_agent` | The same engineers: is mine safe to retry? |
 | `guard` | People who build guards: do we turn away real customers? |
-| `reproduce`, the [results page](results/index.html) | Anyone choosing a guard: which one, and what does it cost me? |
+| `reproduce`, the [results page](https://nave462000.github.io/once-or-twice/results/) | Anyone choosing a guard: which one, and what does it need from me? |
 
 ## What it can't tell you
 
-- What a real model will do. The callers in our guard tests are scripts that never lose a name.
+- What a real AI model will do. The agents in our guard tests are scripts that never lose an ID.
 - What happens an hour later. Our second call always comes straight after the first, inside every
   guard's memory.
 - Whether your real booking or payment service behaves like this one. Read its docs on idempotency.
 - Anything about Windows. We don't expect it to work there yet.
 
-[How the test works](docs/method.md) explains every choice we made.
-[Prior work](docs/prior-work.md) credits those who came first, and
-[step 1](docs/step-1.md) is the evidence that made us build this.
+[How the test works](docs/method.md) explains our choices, and how we picked the nine guards.
+[Why we built this](docs/why-we-built-this.md) has the evidence we started from.
+[Prior work](docs/prior-work.md) credits those who came first.
 
 ## How this was made
 
 Claude, an AI made by Anthropic, did the research, wrote the code and the docs, and ran the tests,
-from a brief by the project's owner. A separate AI review found mistakes in an earlier draft, and
-they are fixed. No maker of a guard has reviewed the results yet. If something looks wrong, it may
-well be: [please say so](CORRECTIONS.md).
+from a brief by [the project's owner](https://github.com/nave462000). A separate AI review found
+mistakes in an earlier draft, and they are fixed. Nobody outside the project has reviewed the results
+yet, and that includes the makers of the guards. If something looks wrong, [please say so](CORRECTIONS.md).
 
 ## License
 
 [MIT](LICENSE): use it, change it and share it, as long as you keep the notice. The guards we test
-have their own licenses, named on the [results page](results/index.html). Their code isn't in here,
-apart from a short example adapted from idempotency-lab's README, which is MIT too.
+have their own licenses, named on the results page. Their code isn't in here, apart from a short
+example adapted from idempotency-lab's README, which is MIT too.

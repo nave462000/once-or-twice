@@ -19,7 +19,7 @@ def every_situation(opener: Opener, setup: Setup, service: type[Service]) -> lis
     def fresh() -> Service:
         return service(setup.service_honours_keys)
 
-    return [situations.play(situation, fresh, opener, setup.names) for situation in situations.ALL]
+    return [situations.play(situation, fresh, opener, setup.ids) for situation in situations.ALL]
 
 
 def run_guard(name: str, repeat: int, service: str = "booking") -> list[dict]:

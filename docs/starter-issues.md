@@ -5,7 +5,7 @@ an issue so nobody does it twice.
 
 ## 1. Add mcp-retry-safe
 
-**Why:** every guard in the table that runs without a name blocks at least some repeats.
+**Why:** every guard in the table that runs without an ID blocks at least some repeats.
 [mcp-retry-safe](https://github.com/ogdevhq/mcp-retry-safe) does the opposite: a call with no key
 always runs. It's the design our table is missing.
 **Start:** it wraps a tool inside a TypeScript MCP server, so you need a small server of your own
@@ -44,10 +44,10 @@ crashes in the middle of a call may be a third case.
 
 ## 5. Put a real model in the caller's seat
 
-**Why:** this is our biggest caveat. Our callers never lose a name. Does a model keep it?
+**Why:** this is our biggest caveat. Our scripted agents never lose an ID. Does a model keep it?
 **Start:** write an agent for `python3 -m once_or_twice agent --repeat 20` that runs a small local
 model. Keep it in `examples/`, and keep it optional: nobody should need a model to use this project.
-**Done when:** the example prints how often the model booked twice, and how often it lost the name.
+**Done when:** the example prints how often the model booked twice, and how often it lost the ID.
 **For:** engineers whose agents book, pay or send things.
 
 ## 6. Make it work on Windows

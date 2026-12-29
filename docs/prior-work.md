@@ -10,7 +10,7 @@ If we missed one, please tell us.
 act twice, and has done it to real servers, agent frameworks and
 [several guards](https://github.com/JASHD12/oncecall/blob/main/docs/LIBRARIES.md). It tests a
 harder crash than we do: the machine dies after the action and before the guard writes it down.
-Its guard tests cover the first mistake, and a relative of the second: when one name comes with
+Its guard tests cover the first mistake, and a relative of the second: when one ID comes with
 other details, is the caller told it worked although nothing was done? For its own proxy, its docs
 say plainly that a second identical call on purpose is treated as a retry. If you want one tool for
 MCP servers, start there.
@@ -24,7 +24,7 @@ such a block, the models never used the mark. We found no public code.
 2026, [data and code](https://github.com/flame-stream/agent-recovery-harm)) used recorded agent
 runs to work out what a key made from a call's content would have done. It would have caught every
 harmful write in 14 to 18 of 30 bad recoveries. It would also have caught writes the task needed, in
-30 episodes, most of which had no harm in them. In a small pilot, names made up by the model didn't
+30 episodes, most of which had no harm in them. In a small pilot, IDs made up by the model didn't
 help, because the model gave the same operation a new one.
 
 ## Testing tools

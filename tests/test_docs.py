@@ -36,9 +36,9 @@ class Readme(TestCase):
     def test_the_findings_match_the_results(self):
         found, text = page.findings(results.published()), " ".join(README.split())
         for claim in (
-            "We put {unnamed} guards through three such pairs",
-            "All {named} let every second order through, and {clean} of them never acted twice either",
-            "none of those {clean} let the retry through",
+            "all {without} guards that run without IDs got one side wrong",
+            "no guard refused a second order,** and {never} never acted twice. idempotency-lab did once",
+            "FessUp guard, an early prototype, did in four of the five",
         ):
             self.assertIn(claim.format(**found), text)
 
@@ -67,7 +67,7 @@ class ResultsPage(TestCase):
         for guard, setup, situation, now, problem in (
             ("once-gate", "default", "one_after_another", "right", "once-gate got 0 sides of a pair wrong"),
             ("once-gate", "documented", "failed_before_saving", "right", "once-gate let a retry through"),
-            ("none", "documented", "late_reply", "acted twice", "The desk that honours names made a mistake"),
+            ("none", "documented", "late_reply", "acted twice", "The desk that checks IDs itself made a mistake"),
         ):
             rows = copy.deepcopy(results.published())
             row = next(row for row in rows if (row["guard"], row["setup"]) == (guard, setup))
@@ -75,8 +75,8 @@ class ResultsPage(TestCase):
             with self.assertRaisesRegex(SystemExit, problem):
                 page.build(rows)
 
-    def test_a_guard_that_refuses_a_named_order_stops_the_page(self):
+    def test_a_guard_that_refuses_an_order_with_its_own_id_stops_the_page(self):
         rows = copy.deepcopy(results.published())
         next(row for row in rows if row["guard"] == "replyonce")["wrongly_refused"] = [1, 3]
-        with self.assertRaisesRegex(SystemExit, "replyonce refused a second order that had its own name"):
+        with self.assertRaisesRegex(SystemExit, "replyonce refused a second order that had its own ID"):
             page.build(rows)

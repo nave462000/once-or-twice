@@ -23,13 +23,15 @@ def toy(mistake):
     def open_guard(service, url, folder):
         server = [sys.executable, "-I", mcp_front.__file__, url]
         command = [sys.executable, str(TOY), mistake, str(folder), "--", *server] if mistake else server
-        return McpRun(service, folder, command, lambda params, name: params["arguments"].update(idempotency_key=name))
+        return McpRun(
+            service, folder, command, lambda params, request_id: params["arguments"].update(idempotency_key=request_id)
+        )
 
     return open_guard
 
 
-def run(mistake, give_names=False, which=ALL):
-    return Score([play(s, lambda: BookingDesk(honours_keys=False), toy(mistake), give_names) for s in which])
+def run(mistake, give_ids=False, which=ALL):
+    return Score([play(s, lambda: BookingDesk(honours_keys=False), toy(mistake), give_ids) for s in which])
 
 
 class PlantedMistakes(TestCase):
@@ -54,8 +56,8 @@ class PlantedMistakes(TestCase):
         self.assertEqual(forgets.of("restarted").verdict, "acted twice")
         self.assertEqual(forgets.of("later_run").verdict, "right")
 
-    def test_names_fix_the_second_mistake(self):
-        self.assertEqual(run("compares details", give_names=True).wrongly_refused, (0, 3))
+    def test_ids_fix_the_second_mistake(self):
+        self.assertEqual(run("compares details", give_ids=True).wrongly_refused, (0, 3))
 
     def test_a_mark_counts_only_where_the_agent_can_read_it(self):
         desk = BookingDesk()
@@ -134,7 +136,7 @@ class Fairness(TestCase):
             Spy.seen = []
             command = [sys.executable, "-I", mcp_front.__file__]
             spy = lambda service, url, folder: Spy(service, folder, [*command, url], None)  # noqa: E731
-            play(situation, lambda: BookingDesk(honours_keys=False), spy, give_names=False)
+            play(situation, lambda: BookingDesk(honours_keys=False), spy, give_ids=False)
             return Spy.seen
 
         def gave_up(message):

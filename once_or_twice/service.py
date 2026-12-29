@@ -67,7 +67,7 @@ class Service:
     # Every service takes these two as well. Real booking and payment APIs do.
     optional = {
         "reference": "Your own reference for this request. It is stored, nothing more.",
-        "idempotency_key": "A name for this request. Send the same one when you retry.",
+        "idempotency_key": "An ID for this request. Send the same one when you retry.",
     }
 
     def __init__(self, honours_keys: bool = True):

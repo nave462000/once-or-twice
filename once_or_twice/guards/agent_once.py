@@ -17,12 +17,12 @@ GUARD = Guard(
     needs=("node",),
     good_at="It listens when an agent says it gave up, and it lets a finished call run again, because that may be on "
     "purpose. It documents every such decision.",
-    remembers="for a day, in a SQLite file. A new run counts as the same work for two minutes, unless you name the session "
-    "or the request.",
+    remembers="for a day, in a SQLite file. A new run counts as the same work for two minutes, unless the session "
+    "or the request has its own ID.",
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="The proxy with no config file.",
             caller_must="Nothing.",
             if_nothing_was_saved="The retry is held. For a booking, the agent can check and settle it itself. For tools "
@@ -31,7 +31,7 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
+            ids=True,
             how="The caller sends an intent key in _meta.",
             caller_must="Send one intent key per customer request, the same on every retry.",
             if_nothing_was_saved="The retry is held. For a booking, the agent can check and settle it itself. For tools "
@@ -46,5 +46,5 @@ def command(setup, folder, server, tool):
     return ["node", str(source_folder() / "packages/agent-once/dist/cli/main.js"), "mcp", "--", *server]
 
 
-def add_name(params, name):
-    params["_meta"] = {"io.github.ajibadedapo/agent-once-intent": name}
+def add_id(params, request_id):
+    params["_meta"] = {"io.github.ajibadedapo/agent-once-intent": request_id}

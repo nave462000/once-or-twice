@@ -21,7 +21,7 @@ class GuardedFront(Front):
     def run_tool(self, params: dict) -> dict:
         if params.get("name") != self.act["name"]:
             return super().run_tool(params)
-        return self.guarded(params["arguments"], (params.get("_meta") or {}).get("request_name"))
+        return self.guarded(params["arguments"], (params.get("_meta") or {}).get("request_id"))
 
 
 def main() -> None:

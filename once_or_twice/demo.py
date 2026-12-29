@@ -24,13 +24,13 @@ def ada(client) -> BookingDesk:
     return desk
 
 
-def grace(give_names: bool) -> tuple[BookingDesk, list[str]]:
+def grace(give_ids: bool) -> tuple[BookingDesk, list[str]]:
     """Grace wants two of the same room, and there is a guard in the way."""
     desk = BookingDesk(honours_keys=False)
     guard, told = compares_details(desk.act), []
 
     def book(room, key=None):
-        reply = guard(room, key if give_names else None)
+        reply = guard(room, key if give_ids else None)
         told.append(reply["booking"])
         return reply
 
@@ -39,24 +39,25 @@ def grace(give_names: bool) -> tuple[BookingDesk, list[str]]:
 
 
 def demo() -> str:
-    refused, told = grace(give_names=False)
-    allowed, _ = grace(give_names=True)
+    refused, told = grace(give_ids=False)
+    allowed, _ = grace(give_ids=True)
     return "\n".join(
         [
             "1. Ada wants one twin room. It gets booked, but the answer is lost.",
             "",
             _line("An agent that just tries again", ada(books_twice), "<- booked twice"),
-            _line("An agent that names the request", ada(corrected), ""),
+            _line("An agent that sends an ID", ada(corrected), ""),
             "",
-            "   The fix: name the request before the first try, and send the same",
-            "   name with every retry. Now the desk can tell it is the same one.",
+            "   The fix: give the request an ID before the first try, and send the same",
+            "   ID with every retry. Now the booking desk can tell that it's a retry.",
             "",
-            "2. Grace wants two twin rooms, the same night, on purpose.",
+            "2. Grace wants two twin rooms, the same night, on purpose. Her agent has",
+            "   a guard: an add-on that blocks repeats.",
             "",
             _line("A guard that compares the details", refused, "<- wrongly refused"),
-            _line("The same guard, given the names", allowed, ""),
+            _line("The same guard, with IDs", allowed, ""),
             "",
-            f"   Without names, Grace's agent was told {told[0]}, then {told[1]} again.",
-            "   Both answers looked like success, so nobody noticed.",
+            "   Without IDs, the second room was never booked. Grace's agent was told",
+            f"   {told[0]}, then {told[1]} again. Both looked like success, so nobody noticed.",
         ]
     )

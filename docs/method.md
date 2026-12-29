@@ -43,6 +43,15 @@ then blocks the second order would look perfect.
 
 The two are never added up. Which one is worse depends on what your agent does.
 
+## How we picked the guards
+
+They had to run on one machine, without an account. We started from four: agent-once, exactly-once,
+mcp-idempotent and once-gate. Four more come with testing tools we were reading anyway: FessUp,
+idempotency-lab, oncecall and replyonce. We found once through agent-once's README.
+
+It isn't a complete list, and a guard that's missing hasn't failed anything.
+[CONTRIBUTING.md](../CONTRIBUTING.md) shows how to add one.
+
 ## Choices you may disagree with
 
 **Holding isn't scored as a mistake.** When a tool reports an error, a guard on its own can't know if
@@ -51,23 +60,23 @@ guards that hold: they do well on 5, and lose no points when nothing was booked.
 next to the scores, what a retry gets then.
 
 **Two setups for each guard.** "Default" is the least its docs let you get away with. The other is
-how its docs tell a caller to name a request. Three guards don't fit that:
+how its docs tell a caller to give a request an ID. Three guards don't fit that:
 
-- *FessUp* has no field for a name yet. Its docs say that only identical calls count as repeats, so
+- *FessUp* has no field for an ID yet. Its docs say that only identical calls count as repeats, so
   we put an order reference among the details.
-- *replyonce* won't run without a name, so it has one setup.
-- *idempotency-lab* won't run without a name either, so both of its setups have one. It is made to
+- *replyonce* won't run without an ID, so it has one setup.
+- *idempotency-lab* won't run without an ID either, so both of its setups have one. It is made to
   live inside the service. We put it in front, as a caller has to when the service isn't theirs. The
   first setup is the example handler in its README, which throws an error when the desk doesn't
-  answer, and that frees the name. The second is our own variation: the handler answers 504 instead,
+  answer, and that frees the ID. The second is our own variation: the handler answers 504 instead,
   and by the rules in its README an answer is saved.
 
 **One row skips the built command.** *mcp-idempotent* keeps its records in memory, or in Redis to
 survive a restart. At the commit we tested, its built command stops when asked for Redis, so for that
 row we ran its source files directly.
 
-**The booking desk ignores names in guard tests.** What you see is the guard's own work. In the
-first two rows of the table there is no guard, and in the second the desk honours names itself.
+**The booking desk ignores IDs in guard tests.** What you see is the guard's own work. In the
+first two rows of the table there is no guard, and in the second the desk checks IDs itself.
 
 **A restart is real.** Every guard runs in its own process, and we kill it. The exception is a
 guard inside a web server: when an agent dies, the server doesn't.

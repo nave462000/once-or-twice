@@ -1,4 +1,4 @@
-# Step 1: is this worth building?
+# Why we built this
 
 Before designing anything, we set two conditions that would have stopped the project:
 
@@ -35,7 +35,7 @@ The last two columns are the reason for this project. **They are the same two ca
 with nothing else to go on can get one of them right, never both. So this isn't about careless
 guards. It's about what the caller has to tell them.
 
-That also makes the answer fair: a guard that lets the caller name a request isn't failing when
+That also makes the answer fair: a guard that lets the caller give a request an ID isn't failing when
 it's used that way. The results page says what the caller has to know.
 
 ## Does someone already measure both?
@@ -49,7 +49,7 @@ We read the projects in the brief first, then ran fourteen searches with differe
 - effect multiplicity, over-execution and under-execution
 
 Two papers from the last two months measure both. One does so for its own system. The other works it
-out for names made from a call's content, on recorded agent runs. One project, oncecall, compares
+out for IDs made from a call's content, on recorded agent runs. One project, oncecall, compares
 several guards on the first mistake, and on a relative of the second. [Prior work](prior-work.md) has
 the details and the credit. We found nothing you could point at your own agent or guard to get both
 scores.

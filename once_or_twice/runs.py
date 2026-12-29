@@ -118,8 +118,8 @@ class McpRun:
 
     dies_with_the_agent = True
 
-    def __init__(self, service: Service, folder: Path, command: list[str], add_name):
-        self.service, self.folder, self.add_name = service, folder, add_name
+    def __init__(self, service: Service, folder: Path, command: list[str], add_id):
+        self.service, self.folder, self.add_id = service, folder, add_id
         self.waiting: dict[int, Pending] = {}
         self.last_id, self.over, self.last_words = 0, False, None
         self.process = _start(command, folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -132,10 +132,10 @@ class McpRun:
         self._send({"method": "notifications/initialized"})
         self._ask("tools/list", {}).wait()
 
-    def start(self, details: dict, name: str | None) -> Pending:
+    def start(self, details: dict, request_id: str | None) -> Pending:
         params = {"name": self.service.tool, "arguments": dict(details)}
-        if name:
-            self.add_name(params, name)
+        if request_id:
+            self.add_id(params, request_id)
         return self._ask("tools/call", params)
 
     def give_up(self, pending: Pending) -> None:
@@ -196,8 +196,8 @@ class HttpRun:
 
     dies_with_the_agent = False
 
-    def __init__(self, service: Service, folder: Path, command: list[str], add_name):
-        self.service, self.add_name = service, add_name
+    def __init__(self, service: Service, folder: Path, command: list[str], add_id):
+        self.service, self.add_id = service, add_id
         self.connections: dict[int, http.client.HTTPConnection] = {}
         self.process = _start(command, folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
         ready = self.process.stdout.readline().decode().split()  # the server prints "ready PORT"
@@ -205,13 +205,13 @@ class HttpRun:
             raise GuardProblem((folder / "stderr.txt").read_text(errors="replace")[-800:])
         self.port = int(ready[1])
 
-    def start(self, details: dict, name: str | None) -> Pending:
+    def start(self, details: dict, request_id: str | None) -> Pending:
         pending = Pending(self.service)
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=GIVE_UP_AFTER)
         self.connections[id(pending)] = connection
         headers = {"Content-Type": "application/json"}
-        if name:
-            self.add_name(headers, name)
+        if request_id:
+            self.add_id(headers, request_id)
 
         def work() -> None:
             try:
