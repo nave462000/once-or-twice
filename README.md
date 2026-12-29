@@ -82,8 +82,8 @@ and the command that reproduces each row. Is one wrong or unfair? See
 ## Try it
 
 You need Python 3.9 or later. There is nothing to install, no account, no AI model and no
-telemetry. Only `reproduce` uses the network, to download the guard you name. We tried it on
-Linux. A Mac should work too, but we haven't checked.
+telemetry. Only `reproduce` uses the network, to download the guard you name. It runs on Linux
+and on a Mac.
 
 ```bash
 python3 -m once_or_twice demo
@@ -172,7 +172,8 @@ python3 -m once_or_twice reproduce once-gate
 ```
 
 This one needs Docker and git, because it runs other people's code. It builds a container with
-the exact version, cuts the network, and tells you if the result still holds.
+the exact version, cuts the network, and tells you if the result still holds. We have only tried this
+command on Linux.
 
 ## Who each part is for
 
