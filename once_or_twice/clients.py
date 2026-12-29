@@ -24,22 +24,22 @@ def books_twice(book, rooms):
 
 
 def corrected(book, rooms):
-    """Names each request before the first try, and keeps the name for the retry.
+    """Gives each request an ID before the first try, and sends the same ID with the retry.
 
-    The name has to exist before the first try. A name made for each try is a
-    new request every time, which is the first mistake again.
+    The ID has to exist before the first try. With a new ID for each try, a
+    retry looks like a new request, which is the first mistake again.
     """
     for room in rooms:
-        name = str(uuid.uuid4())
+        request_id = str(uuid.uuid4())
         try:
-            book(room, key=name)
+            book(room, key=request_id)
         except NoReply:
-            book(room, key=name)
+            book(room, key=request_id)
 
 
 def wants_two(book, room):
     """The control. This customer really wants two of the same room.
 
-    Two requests get two names, even though every detail is the same.
+    Two requests get two IDs, even though every detail is the same.
     """
     corrected(book, [room, dict(room)])

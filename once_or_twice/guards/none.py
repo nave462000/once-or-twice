@@ -8,15 +8,15 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="The agent talks straight to the booking desk.",
             caller_must="Nothing.",
             if_nothing_was_saved="The retry goes through.",
         ),
         Setup(
             key="documented",
-            names=True,
-            other_label="The desk honours names",
+            ids=True,
+            other_label="The desk checks IDs itself",
             how="The booking desk itself honours an Idempotency-Key, as many payment APIs do.",
             caller_must="Send one key per customer request, the same on every retry.",
             if_nothing_was_saved="The retry goes through.",
@@ -30,5 +30,5 @@ def command(setup, folder, server, tool):
     return server
 
 
-def add_name(params, name):
-    params["arguments"]["idempotency_key"] = name
+def add_id(params, request_id):
+    params["arguments"]["idempotency_key"] = request_id

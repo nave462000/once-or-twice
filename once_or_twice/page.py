@@ -41,28 +41,28 @@ def findings(rows: list[dict]) -> dict[str, str]:
             raise SystemExit(f"{what} The page says otherwise: rewrite it.")
 
     guards = [row for row in rows if row["guard"] != "none"]
-    unnamed = [row for row in guards if not setup_of(row).names]
-    named = [row for row in guards if setup_of(row).names]
-    clean = [row for row in named if row["acted_twice"][0] == 0]
-    desk = next(row for row in rows if row["guard"] == "none" and setup_of(row).names)
-    for row in unnamed:
+    without = [row for row in guards if not setup_of(row).ids]
+    with_ids = [row for row in guards if setup_of(row).ids]
+    clean = [row for row in with_ids if row["acted_twice"][0] == 0]
+    desk = next(row for row in rows if row["guard"] == "none" and setup_of(row).ids)
+    for row in without:
         for retry, wanted in zip(RETRIES, WANTED):
             wrong = (outcome(row, retry.key)["verdict"] == TWICE) + (outcome(row, wanted.key)["verdict"] == REFUSED)
             must(wrong == 1, f"{row['guard']} got {wrong} sides of a pair wrong.")
-    for row in named:
-        must(row["wrongly_refused"][0] == 0, f"{row['guard']} refused a second order that had its own name.")
+    for row in with_ids:
+        must(row["wrongly_refused"][0] == 0, f"{row['guard']} refused a second order that had its own ID.")
     for row in clean:
         must(outcome(row, NOTHING_SAVED.key)["verdict"] != RIGHT, f"{row['guard']} let a retry through after an error.")
-    must(all(o["verdict"] == RIGHT for o in desk["situations"]), "The desk that honours names made a mistake.")
-
-    def count(some: list[dict]) -> str:
-        return NUMBERS[len({row["guard"] for row in some})]
+    must(all(o["verdict"] == RIGHT for o in desk["situations"]), "The desk that checks IDs itself made a mistake.")
+    ever = {row["guard"] for row in with_ids if row["acted_twice"][0]}
+    never = {row["guard"] for row in with_ids} - ever
+    must(ever & {row["guard"] for row in clean} == {"idempotency-lab"}, "Another guard acted twice in only one setup.")
+    must(ever - {row["guard"] for row in clean} == {"fessup"}, "Another guard acted twice with IDs.")
 
     return {
-        "unnamed": count(unnamed),
-        "named": count(named),
-        "clean": count(clean),
-        "Clean": count(clean).capitalize(),
+        "without": NUMBERS[len({row["guard"] for row in without})],
+        "never": NUMBERS[len(never)],
+        "Never": NUMBERS[len(never)].capitalize(),
         "retries": str(len(RETRIES)),
         "wanted": str(len(WANTED)),
     }

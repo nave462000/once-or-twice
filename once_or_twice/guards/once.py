@@ -19,7 +19,7 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="The proxy with no scope. The examples in its docs set one.",
             caller_must="Nothing.",
             if_nothing_was_saved="The retry is refused, because the first try counts as failed. A person can reset it.",
@@ -27,8 +27,8 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
-            how="The proxy with --scope-arg set to an argument that names the order.",
+            ids=True,
+            how="The proxy with --scope-arg set to the argument that holds the order's reference.",
             caller_must="Put the order's own reference in the call, the same on every retry.",
             if_nothing_was_saved="The retry is refused, because the first try counts as failed. A person can reset it.",
             docs=f"{DOCS}/integrations/mcp.md#mcp-proxy-any-third-party-server",
@@ -42,5 +42,5 @@ def command(setup, folder, server, tool):
     return ["once", "mcp-proxy", "--db", str(folder / "once.db"), *scope, "--", *server]
 
 
-def add_name(params, name):
-    params["arguments"]["reference"] = name
+def add_id(params, request_id):
+    params["arguments"]["reference"] = request_id

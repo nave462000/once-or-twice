@@ -1,6 +1,6 @@
 """A guard small enough to read in one go, for the demo and the tests.
 
-With no name to go on, it compares the details. That stops a retry, and it
+With no ID to go on, it compares the details. That stops a retry, and it
 stops a customer who wants two of the same thing.
 """
 

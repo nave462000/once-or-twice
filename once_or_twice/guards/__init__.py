@@ -3,13 +3,13 @@
 A guard file has a GUARD and the few lines that start it:
 
     a proxy       command(setup, folder, server, tool)       the command to put in front of an MCP server
-    a library     wrap(setup, folder, act, tool)             a function (details, name) -> answer
+    a library     wrap(setup, folder, act, tool)             a function (details, request_id) -> answer
     a web server  command(setup, folder, service_url, tool)  a command that prints "ready PORT"
 
 `tool` is the tool to guard, such as "book_room".
 
-A proxy or web server can also have add_name(place, name), which passes on the
-name of a request the way the guard's docs say. `folder` is empty at the start
+A proxy or web server can also have add_id(place, request_id), which passes on
+the ID of a request the way the guard's docs say. `folder` is empty at the start
 of each situation and survives a restart, like a disk. If the guard needs
 Redis, one is waiting at folder/redis.sock.
 """
@@ -35,7 +35,7 @@ PROXY, LIBRARY, WEB = "MCP proxy", "Python library", "web server"
 @dataclass(frozen=True)
 class Setup:
     key: str  # "default" or "documented"
-    names: bool  # does the caller give each customer request a name?
+    ids: bool  # does the caller give each customer request its own ID?
     how: str = ""  # what we did, so a reader can check it
     caller_must: str = ""  # what the caller has to know or do
     docs: str = ""  # where the guard's own docs say so
@@ -98,13 +98,15 @@ class Opener:
         if "redis" in guard.needs and not self.redis:
             self.redis = _start_redis(folder)
         if guard.kind == WEB:
-            return HttpRun(service, folder, self.file.command(setup, folder, url, service.tool), self.file.add_name)
+            return HttpRun(service, folder, self.file.command(setup, folder, url, service.tool), self.file.add_id)
         if guard.kind == LIBRARY:
             command = [sys.executable, "-m", "once_or_twice.tool_server", self.name, setup, str(folder), url]
-            return McpRun(service, folder, command, lambda params, name: params.update(_meta={"request_name": name}))
+            return McpRun(
+                service, folder, command, lambda params, request_id: params.update(_meta={"request_id": request_id})
+            )
         front = str(Path(__file__).parent.parent / "mcp_front.py")
         command = self.file.command(setup, folder, [sys.executable, "-I", front, url], service.tool)
-        return McpRun(service, folder, command, getattr(self.file, "add_name", None))
+        return McpRun(service, folder, command, getattr(self.file, "add_id", None))
 
     def finish(self) -> None:
         if self.redis:

@@ -21,7 +21,7 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=True,
+            ids=True,
             how="The example in its README, in front of the booking desk. The handler throws when the desk doesn't "
             "answer. Inside the service itself, where it's made to live, there would be no answer to lose.",
             caller_must="Send one Idempotency-Key header per customer request, the same on every retry. It won't run without.",
@@ -30,9 +30,9 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
-            other_label="With a handler that always answers",
-            how="Our variation. The handler answers 504 instead of throwing. Its README explains that an answer is saved "
+            ids=True,
+            other_label="With our change to its example",
+            how="The handler answers 504 instead of throwing. Its README explains that an answer is saved "
             "and a thrown error frees the key.",
             caller_must="The same key, and a handler that always answers.",
             if_nothing_was_saved="The retry gets the saved error again, for a day.",
@@ -46,5 +46,5 @@ def command(setup, folder, service_url, tool):
     return ["node", str(Path(__file__).with_suffix(".mjs")), str(source_folder()), service_url, setup]
 
 
-def add_name(headers, name):
-    headers["Idempotency-Key"] = f'"{name}"'
+def add_id(headers, request_id):
+    headers["Idempotency-Key"] = f'"{request_id}"'

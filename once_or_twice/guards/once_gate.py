@@ -20,7 +20,7 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="The proxy as its README starts it.",
             caller_must="Nothing.",
             if_nothing_was_saved="The retry is held until a person checks and releases it.",
@@ -28,7 +28,7 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
+            ids=True,
             how="The caller adds an idempotency_key argument.",
             caller_must="Send one idempotency_key per customer request, the same on every retry.",
             if_nothing_was_saved="The retry is held until a person checks and releases it.",
@@ -43,5 +43,5 @@ def command(setup, folder, server, tool):
     return [sys.executable, "-m", "oncegate", "proxy", *files, "--tools", tool, "--", *server]
 
 
-def add_name(params, name):
-    params["arguments"]["idempotency_key"] = name
+def add_id(params, request_id):
+    params["arguments"]["idempotency_key"] = request_id

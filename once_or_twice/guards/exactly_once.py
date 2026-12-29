@@ -18,7 +18,7 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=False,
+            ids=False,
             how="@once(store) with no key, so it falls back to the arguments. Its README always passes a key.",
             caller_must="Nothing.",
             if_nothing_was_saved="The retry is held until a person, or a look-up you write, settles it.",
@@ -26,9 +26,9 @@ GUARD = Guard(
         ),
         Setup(
             key="documented",
-            names=True,
+            ids=True,
             how="@once(store, key=...) with a key made from the customer's request.",
-            caller_must="Pass something that names the request, such as an order id, the same on every retry.",
+            caller_must="Pass an ID for the request, such as an order number, the same on every retry.",
             if_nothing_was_saved="The retry is held until a person, or a look-up you write, settles it.",
             docs=f"{DOCS}/README.md#quickstart",
         ),
@@ -46,7 +46,7 @@ def wrap(setup, folder, act, tool):
         def book_room(**details):
             return act(details)
 
-        return lambda details, name: book_room(**details)
+        return lambda details, request_id: book_room(**details)
 
     @once(store, key=lambda details, request: f"{tool}:{request}")
     def book_room_for(details, request):

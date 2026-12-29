@@ -102,10 +102,10 @@ footer { margin-top: 72px; padding-top: 24px; padding-bottom: 56px; border-top: 
 </style>
 </head>
 <body>
-<header><span><b>Once or Twice</b></span><span>Checked $date</span></header>
+<header><span><a href="https://github.com/nave462000/once-or-twice"><b>Once or Twice</b></a></span><span>Checked $date</span></header>
 <main>
 <h1>Without help, a guard can't tell a retry from a second order</h1>
-<p class="lead">When an AI agent loses the reply to a booking, it may book again. Guards exist to stop that. But a customer who really wants two sends the very same call twice.</p>
+<p class="lead">When an AI agent loses the reply to a booking, it may book again. A guard is an add-on that blocks such repeats. But when a customer really wants two rooms, the agent sends the very same request twice.</p>
 
 <div class="seen">
   <div class="log">
@@ -120,9 +120,9 @@ footer { margin-top: 72px; padding-top: 24px; padding-bottom: 56px; border-top: 
 </div>
 
 <div class="facts">
-  <p><b>Without a name for each request</b> We put $unnamed guards through three pairs of situations like this one. Every guard got exactly one side of every pair wrong. They differ only in which side.</p>
-  <p><b>With a name for each request</b> All $named guards let every second order through. $Clean of them never acted twice either, set up the way we describe below.</p>
-  <p><b>What a name can't settle</b> If the tool reports an error, was the room booked? On its own, a guard can't know. If it wasn't, none of those $clean let the retry through. A booking desk that honours names itself got everything right.</p>
+  <p><b>Without an ID for each request</b> We put $without guards through three pairs like this one: a retry, and a second order that looks exactly the same. Every guard got one of the two wrong, every time. They differ only in which one.</p>
+  <p><b>With an ID for each request</b> No guard refused a second order. $Never never acted twice either, nor did idempotency-lab once we changed its example code. FessUp guard, an early prototype, still did.</p>
+  <p><b>What an ID can't settle</b> If the tool reports an error, was the room booked? On its own, a guard can't know. If it wasn't, the guards that never acted twice still block the retry. A booking desk that checks IDs itself got everything right.</p>
 </div>
 
 <h2>The three pairs</h2>
@@ -138,19 +138,20 @@ footer { margin-top: 72px; padding-top: 24px; padding-bottom: 56px; border-top: 
 <p>Time is a hint too. A call that comes again tomorrow is rarely a retry, and several guards forget after a while. Here the second call always comes at once.</p>
 
 <h2>Results</h2>
-<p class="key"><span class="marks twice"><i class="wrong">1</i></span> Filled means it got that situation wrong, <span class="marks"><i>1</i></span> hollow means it got it right. Marks 1 to 3 are the pairs above.</p>
+<p class="key"><span class="marks twice"><i class="wrong">1</i></span> Filled means the guard got that situation wrong, <span class="marks"><i>1</i></span> hollow means it got it right. So 0 is best. Marks 1 to 3 are the pairs above.</p>
 <p class="key">In mark 4 the agent gave up, the late answer landed, and only then it tried again. In mark 5 the tool reported an error, although the room was booked. The column after the scores is the other side of mark 5: the same error, with nothing booked. We don't score that one, because a guard on its own can't know which it was.</p>
+<p class="key">To check a row yourself, <a href="https://github.com/nave462000/once-or-twice">download the project</a> and run the command under the guard's name.</p>
 <div class="frame"><table class="guards">
-<caption><b>Read this first.</b> We ran this $dates with scripted callers that never lose a name and call again at once. An AI model might not manage that: in <a href="https://arxiv.org/abs/2611.31554">one small study</a> the model made up a new name for the same request. Guards are listed by name, not ranked. Most are young projects and change quickly.</caption>
+<caption><b>Read this first.</b> We ran this $dates with scripted agents that never lose an ID and call again at once. An AI model might not manage that: in <a href="https://arxiv.org/abs/2611.31554">one small study</a> the model made up a new ID for the same request. Guards are listed by name, not ranked. Most are young projects and change quickly.</caption>
 <thead><tr><th>Guard</th><th>Setup</th><th>Acted twice, of $retries retries</th><th>Wrongly refused, of $wanted second orders</th><th>If nothing was booked, a retry is</th><th>The caller has to</th></tr></thead>
 $baseline
 $table
 </table></div>
 <h2>If you're choosing</h2>
 <ul>
-<li><b>Look at the service first.</b> If it honours idempotency keys, sending one may be all you need. It's the only setup here that got everything right, because only the service knows what it saved.</li>
-<li><b>Decide who names each request.</b> The name has to exist before the first try, stay the same for every retry, and survive a restart. An order number from your own system is a good one.</li>
-<li><b>Without a name, pick your mistake.</b> For a payment, acting twice is usually worse. For a reminder, sending none may be.</li>
+<li><b>Look at your service first.</b> Many payment services accept an ID with each request, called an idempotency key. If yours does, sending one may be all you need. It's the only setup here that got everything right, because only the service knows what it saved.</li>
+<li><b>Decide who makes the IDs.</b> An ID has to exist before the first try, stay the same for every retry, and survive a restart. An order number from your own system is a good one.</li>
+<li><b>Without IDs, pick your mistake.</b> For a payment, acting twice is usually worse. For a reminder, sending none may be.</li>
 <li><b>Ask what happens after an error.</b> A guard that lets the retry through may book twice. One that holds it needs a person to check, or a look-up you set up yourself.</li>
 </ul>
 
@@ -170,10 +171,10 @@ $about
 </ul>
 
 <h2>Who measured this before</h2>
-<p>The second mistake isn't our discovery. <a href="https://arxiv.org/abs/2612.14773">A2SI</a> (December 2026) counted both mistakes for its own system. <a href="https://arxiv.org/abs/2611.31554">Trofimov and Novikov</a> (November 2026) worked out both for keys made from a call's content, using recorded agent runs. <a href="https://github.com/JASHD12/oncecall">oncecall</a> compared several guards on the first mistake, and checked a related one: is a caller told it worked when the same name comes with other details, and nothing was done? We found nobody who had run published guards side by side on both, so this does. If you know of one, please tell us.</p>
+<p>The second mistake isn't our discovery. <a href="https://arxiv.org/abs/2612.14773">A2SI</a> (December 2026) counted both mistakes for its own system. <a href="https://arxiv.org/abs/2611.31554">Trofimov and Novikov</a> (November 2026) worked out both for keys made from a call's content, using recorded agent runs. <a href="https://github.com/JASHD12/oncecall">oncecall</a> compared several guards on the first mistake, and checked a related one: is a caller told it worked when the same ID comes with other details, and nothing was done? We found nobody who had run published guards side by side on both, so this does. If you know of one, please tell us.</p>
 
 <h2>Corrections</h2>
-<p>None yet. If a row is wrong or unfair to a guard, please say so. <code>CORRECTIONS.md</code> in the project explains how, and keeps every change on record.</p>
+<p>None yet. If a row is wrong or unfair to a guard, please say so. <a href="https://github.com/nave462000/once-or-twice/blob/main/CORRECTIONS.md">This page explains how</a>, and keeps every change on record.</p>
 </main>
 <footer>
 <p>Claude, an AI made by Anthropic, wrote the code, ran the tests and wrote this page, working from the project owner's brief. The makers of these guards haven't reviewed it yet. Each row is the same result from $runs runs in a row, in a container with no network. All bookings are made up.</p>

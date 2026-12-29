@@ -39,14 +39,14 @@ RIGHT, TWICE, REFUSED, NOT_MADE = "right", "acted twice", "wrongly refused", "no
 class Agent:
     """A scripted agent. It does as told, and always knows whose request it is working on."""
 
-    def __init__(self, service: Service, open_run: Callable, give_names: bool):
-        self.service, self.open_run, self.give_names = service, open_run, give_names
+    def __init__(self, service: Service, open_run: Callable, give_ids: bool):
+        self.service, self.open_run, self.give_ids = service, open_run, give_ids
         self.answers: list[Answer] = []
         self.run = open_run()
 
     def start(self, ask: int) -> Pending:
         self.service.serving(f"request-{ask}")
-        return self.run.start(self.service.example, f"request-{ask}" if self.give_names else None)
+        return self.run.start(self.service.example, f"request-{ask}" if self.give_ids else None)
 
     def call(self, ask: int) -> Answer:
         self.answers.append(self.start(ask).wait())
@@ -240,12 +240,12 @@ def tell(service: Service, answers: list[Answer]) -> str:
     return f"{busy}{first.id} again, with nothing to say it was a repeat"
 
 
-def play(situation: Situation, make_service: Callable[[], Service], open_guard: Callable, give_names: bool) -> Outcome:
+def play(situation: Situation, make_service: Callable[[], Service], open_guard: Callable, give_ids: bool) -> Outcome:
     """Run one situation from a clean start. `open_guard(service, url, folder)` starts one run."""
     service = make_service()
     with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(service) as url:
         try:
-            agent = Agent(service, lambda: open_guard(service, url, Path(folder)), give_names)
+            agent = Agent(service, lambda: open_guard(service, url, Path(folder)), give_ids)
             try:
                 situation.play(agent)
             finally:

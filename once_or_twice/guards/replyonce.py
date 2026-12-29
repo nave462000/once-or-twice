@@ -1,4 +1,4 @@
-"""replyonce: runs each effect at most once per order or message you name."""
+"""replyonce: runs each effect at most once per order or message."""
 
 import asyncio
 
@@ -21,9 +21,9 @@ GUARD = Guard(
     setups=(
         Setup(
             key="default",
-            names=True,
+            ids=True,
             how="once(Key(order, tool, details)) with Redis, one of the two stores its docs suggest for production.",
-            caller_must="Name the order or message each action is for, the same on every retry. It won't run without.",
+            caller_must="Give the ID of the order or message each action is for, the same on every retry. It won't run without.",
             if_nothing_was_saved="The retry is held until a person, or a look-up you write, settles it.",
             docs=f"{DOCS}#30-second-quickstart",
         ),
@@ -36,11 +36,11 @@ def wrap(setup, folder, act, tool):
     from replyonce import Key, ReplyOnce
     from replyonce.stores.redis import RedisStore
 
-    async def book(details, name):
+    async def book(details, request_id):
         store = RedisStore(redis.Redis(unix_socket_path=str(folder / "redis.sock")))
-        result = await ReplyOnce(store).once(Key(name, tool, details), lambda _: asyncio.to_thread(act, details))
+        result = await ReplyOnce(store).once(Key(request_id, tool, details), lambda _: asyncio.to_thread(act, details))
         if not result.ok:
             raise RuntimeError(result.status)
         return {"status": result.status, **result.value}
 
-    return lambda details, name: asyncio.run(book(details, name))
+    return lambda details, request_id: asyncio.run(book(details, request_id))
