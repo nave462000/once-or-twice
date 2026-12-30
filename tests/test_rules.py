@@ -1,11 +1,15 @@
 """The project's own rules, from CONTRIBUTING.md."""
 
 import ast
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
-PACKAGE = Path(__file__).parent.parent / "once_or_twice"
+ROOT = Path(__file__).parent.parent
+PACKAGE = ROOT / "once_or_twice"
 FILES = sorted(PACKAGE.rglob("*.py"))
 
 
@@ -17,7 +21,23 @@ def imports(tree):
             yield node, node.module
 
 
+KEYS = r"\b[rs]k_live_\w{10}|gh[pousr]_\w{20}|github_pat_\w{20}|\bsk-[\w-]{20}|\bAKIA[0-9A-Z]{16}|\bAIza[\w-]{30}|\bxox[abp]-|BEGIN [A-Z ]*PRIVATE KEY"
+
+
 class Rules(TestCase):
+    @skipUnless(shutil.which("git") and (ROOT / ".git").exists(), "only git knows which files are the project's own")
+    def test_no_keys_and_no_private_addresses(self):
+        """People's own addresses stay out of the project. Made-up ones end in example.com."""
+        command = ["git", "-c", "safe.directory=*", "ls-files", "-z"]  # the folder may belong to another user
+        ours = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
+        for file in (ROOT / name for name in ours.split("\0") if name):
+            if file.is_file():
+                text = file.read_text(encoding="utf-8", errors="replace")
+                self.assertFalse(re.search(KEYS, text), f"{file.name} has something that looks like a key")
+                for address in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", text):
+                    if address != "git@github.com":  # not a person
+                        self.assertRegex(address, r"@example\.com$", f"{file.name} has an email address")
+
     def test_nothing_sleeps_or_rolls_dice(self):
         for file in FILES:
             used = {name.partition(".")[0] for _, name in imports(ast.parse(file.read_text(encoding="utf-8")))}
