@@ -130,6 +130,7 @@ Make your agent book at our fake booking desk instead of your real service. When
 | `ONCE_OR_TWICE_REQUESTS` | The same as a JSON list, for a simple script |
 | `ONCE_OR_TWICE_URL` | The desk's web address. `POST` one item from that list to book it, with your ID in an `Idempotency-Key` header. `GET` shows what is booked so far |
 | `ONCE_OR_TWICE_MCP` | The same desk for agents that get their tools over MCP, a common standard for that. It is the command that starts the server, as a JSON list. Its `book_room` tool takes your ID as `idempotency_key` |
+| `ONCE_OR_TWICE_MCP_URL` | The same MCP server at a web address, for agents that connect to their tools that way. When an answer is lost here, the connection drops, as it would on a real network. Only programs on this computer can reach it |
 | `ONCE_OR_TWICE_FOLDER` | A folder that survives a restart, where your agent can save its IDs |
 
 Then put the command that starts your agent after `--`. Any language will do. This one books twice:
@@ -171,6 +172,9 @@ Wants two of the same.                                         2      2
 
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
 ```
+
+If your agent acted twice although your own code never tries again, look at the library that makes the
+connection. Some send a request again by themselves when the connection drops.
 
 **With a guard, if your agent uses MCP.** This works for agents that use `ONCE_OR_TWICE_MCP`, because
 that is where the guard sits. Add the command that starts it, here for

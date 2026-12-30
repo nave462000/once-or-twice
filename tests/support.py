@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import http.client
 import json
+import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import closing
 from pathlib import Path
 
 from once_or_twice import mcp_front, results
@@ -96,6 +98,53 @@ class ServiceTest:
                 run.close()
         self.assertTrue(answer.ok, answer.text)
         self.assertEqual(json.loads(answer.text)[service.noun], f"{service.prefix}2")
+
+    def test_mcp_says_the_same_over_the_web(self):
+        service = self.new()
+        questions = [
+            ("initialize", {"protocolVersion": "2025-06-18"}),
+            ("ping", {}),
+            ("tools/list", {}),
+            ("tools/call", {"name": service.tool, "arguments": {}}),  # a refusal: the details are missing
+            ("tools/call", {"name": "no such tool"}),
+            ("no such method", {}),
+            ("tools/call", {"name": service.tool, "arguments": {**service.example, "idempotency_key": "same"}}),
+            ("tools/call", {"name": f"list_{service.path}"}),
+        ]
+        messages = [{"jsonrpc": "2.0", "id": n, "method": m, "params": p} for n, (m, p) in enumerate(questions)]
+        with serve(service) as url:
+
+            def ask(method, message=None, **headers):
+                with closing(http.client.HTTPConnection(url.split("//")[1])) as connection:
+                    connection.request(method, "/mcp", json.dumps(message) if message else None, headers)
+                    reply = connection.getresponse()
+                    self.assertEqual(reply.headers["Content-Type"], "application/json", "MCP clients insist on it")
+                    return reply.status, reply.read()
+
+            over_the_web = [json.loads(ask("POST", message)[1]) for message in messages]
+            command = [sys.executable, "-I", mcp_front.__file__, url]
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as local:
+                for message in messages:
+                    local.stdin.write(json.dumps(message) + "\n")
+                local.stdin.flush()
+                over_stdio = sorted((json.loads(local.stdout.readline()) for _ in messages), key=lambda a: a["id"])
+                local.stdin.close()
+            self.assertEqual(over_the_web, over_stdio)
+            self.assertEqual(ask("POST", {"jsonrpc": "2.0", "method": "notifications/initialized"}), (202, b""))
+            self.assertEqual(ask("GET")[0], 405)
+            self.assertEqual(ask("POST", ["not a message"])[0], 400)
+            order = {**messages[-2], "params": {"name": service.tool, "arguments": service.example}}
+            for a_web_page in ({"Origin": "https://example.com"}, {"Origin": "null"}, {"Host": "example.com"}):
+                self.assertEqual(ask("POST", order, **a_web_page)[0], 403, a_web_page)
+            self.assertEqual(ask("POST", service.example)[0], 400, "an order for the plain web address")
+            self.assertEqual(ask("POST", order, **{"MCP-Protocol-Version": "2099-01-01"})[0], 400)
+            self.assertEqual(len(service.saved), 1, "none of these may order anything")
+            old_client = {"Host": "localhost:1", "MCP-Protocol-Version": mcp_front.VERSIONS[-1]}
+            self.assertEqual(ask("POST", order, **old_client)[0], 200)
+            service.next_replies(LOSE)
+            with self.assertRaises(http.client.RemoteDisconnected):  # not even a status line
+                ask("POST", order)
+            self.assertEqual(len(service.saved), 3)
 
     def test_no_other_service_uses_its_names(self):
         others = [other for name, other in all_services().items() if name != self.service]
