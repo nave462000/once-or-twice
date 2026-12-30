@@ -15,6 +15,7 @@ from once_or_twice.http_front import serve
 from once_or_twice.services.booking import BookingDesk
 
 ROOT = Path(__file__).parent.parent
+CANNOT = 77
 
 # Nobody has rewired this one. It books at its real service.
 UNTOUCHED = """
@@ -114,14 +115,11 @@ class RealWorld:
 
 
 def possible() -> bool:
-    if sys.platform == "linux":
-        return (
-            subprocess.run(
-                [sys.executable, "-c", "from once_or_twice import cut_off; cut_off.prepare()"], cwd=ROOT
-            ).returncode
-            == 0
-        )
-    return sys.platform == "darwin"
+    """On GitHub's machines it has to be. Elsewhere, only a clear "this computer can't" may skip these tests."""
+    if "CI" in os.environ:
+        return True
+    code = f"from once_or_twice import cut_off\ntry: cut_off.prepare()\nexcept SystemExit: raise SystemExit({CANNOT})"
+    return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != CANNOT
 
 
 @skipUnless(possible(), "this computer can't cut a program off")
@@ -165,6 +163,14 @@ class CutOff(TestCase):
 
 
 class CannotCutOff(TestCase):
+    @skipUnless(sys.platform == "linux", "only for Linux")
+    def test_a_system_that_lets_us_in_and_then_refuses_the_rest(self):
+        """Ubuntu does. We must notice without getting stuck halfway, and use the second way."""
+        network = os.readlink("/proc/self/ns/net")
+        with mock.patch.object(cut_off.Path, "write_text", side_effect=PermissionError):
+            self.assertFalse(cut_off._own_network())
+        self.assertEqual(os.readlink("/proc/self/ns/net"), network)
+
     def test_then_the_agent_is_not_started(self):
         with mock.patch.object(cut_off.sys, "platform", "something else"):
             with self.assertRaisesRegex(SystemExit, "we haven't started it(.|\n)*add --network"):

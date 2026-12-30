@@ -70,12 +70,26 @@ SET_INTERFACE_FLAGS, UP = 0x8914, 1
 
 
 def _own_network() -> bool:
+    # Ubuntu lets a program in and then refuses the rest, and there is no way back out. So a copy of us goes first.
+    scout = os.fork()
+    if not scout:
+        try:
+            _enter_own_network()
+            os._exit(0)
+        finally:
+            os._exit(1)
+    if os.waitpid(scout, 0)[1]:
+        return False
+    _enter_own_network()
+    return True
+
+
+def _enter_own_network() -> None:
     import fcntl
 
     libc, user, group = _libc(), os.geteuid(), os.getegid()
     doors = _sockets_with_a_path()
-    if libc.unshare(NEW_USER | NEW_MOUNTS | NEW_NETWORK):
-        return False
+    _check(libc.unshare(NEW_USER | NEW_MOUNTS | NEW_NETWORK))
     for name, text in (("setgroups", "deny"), ("uid_map", f"{user} {user} 1"), ("gid_map", f"{group} {group} 1")):
         Path("/proc/self", name).write_text(text)
     with socket.socket() as any_socket:  # switch on this computer's own address, 127.0.0.1
@@ -84,7 +98,6 @@ def _own_network() -> bool:
     _check(libc.mount(None, b"/", None, PRIVATE_AND_BELOW, None))
     for door in doors:
         libc.mount(b"/dev/null", door, None, BIND, None)  # it fails for files we can't see, which is fine
-    return True
 
 
 def _sockets_with_a_path() -> list[bytes]:
