@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -22,6 +23,8 @@ from .http_front import serve
 from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
 from .situations import NOT_MADE, REFUSED, RIGHT, TWICE
+
+A_DAY = r"\d{4}-\d\d-\d\d"
 
 
 @dataclass(frozen=True)
@@ -97,8 +100,18 @@ class Report:
 
 def _prepare(name: str, case: Case, honours_keys: bool) -> tuple[Service, list[dict]]:
     service = all_services()[name](honours_keys)
+    _make_it_soon(service)
     service.next_replies(*filter(None, [case.first]))
     return service, [dict(service.example) for _ in range(case.wants)]
+
+
+def _make_it_soon(service: Service) -> None:
+    """Many agents refuse a day that is over, or too far ahead. So any day in the example becomes a Thursday in two to
+    three weeks. The guards' results are published, so their tests always use the same day."""
+    today = date.today()
+    day = str(today + timedelta(days=21 - (today.weekday() - 3) % 7))
+    service.example = {name: re.sub(A_DAY, day, value) for name, value in service.example.items()}
+    service.one, service.two = re.sub(A_DAY, day, service.one), re.sub(A_DAY, day, service.two)
 
 
 def _result(case: Case, service: Service, problem: str = "") -> Result:
