@@ -153,7 +153,11 @@ Then put the command that starts your agent after `--`. Any language will do. Th
 $ python3 -m once_or_twice agent -- python3 examples/books_twice.py
 The customer...                                           wanted  saved
 Wants one. It is saved, but the answer is lost.                1      2  <- acted twice
+    request 1, without an ID: saved as B1, answer lost
+    request 2, without an ID: saved as B2
 Wants one. The first try gets stuck, and arrives late.         1      2  <- acted twice
+    request 1, without an ID: arrived late, saved as B1
+    request 2, without an ID: saved as B2
 Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
@@ -215,6 +219,8 @@ $ python3 -m once_or_twice agent --ignore-keys -- python3 examples/looks_first.p
 The customer...                                           wanted  saved
 Wants one. It is saved, but the answer is lost.                1      1
 Wants one. The first try gets stuck, and arrives late.         1      2  <- acted twice
+    request 1, without an ID: arrived late, saved as B1
+    request 2, without an ID: saved as B2
 Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
