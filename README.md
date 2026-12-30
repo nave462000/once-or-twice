@@ -28,7 +28,7 @@ $ python3 -m once_or_twice demo
    Without IDs, the second room was never booked. Grace's agent was told
    B1, then B1 again. Both looked like success, so nobody noticed.
 
-Test your own agent:  python3 -m once_or_twice agent -- COMMAND
+Test your own agent:  first read the warning in README.md, because the test really starts it
 See the guards:       results/index.html
 ```
 
@@ -119,6 +119,14 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
+> [!WARNING]
+> **The test really starts your agent, up to eight times.** Anything you haven't pointed at our fake
+> booking desk really happens, every time: a booking, a payment, an email. The result won't tell you, and
+> can still say that everything is fine.
+>
+> Only test a copy of your agent, with no real keys in it and no way to reach your real services. We're
+> working on a version that makes sure of this for you.
+
 Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
 
@@ -150,13 +158,8 @@ Acted twice: 2 of 3    Wrongly refused: 0 of 1
 the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
-If your agent stops with an error, the test starts it once more, as a job queue would. An agent with
-an AI model in it doesn't always do the same thing, so run it several times. The command fails if
-anything went wrong, so you can also use it in your automatic checks:
-
-```bash
-python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
-```
+If your agent stops with an error, the test starts it once more, as a job queue would. The command fails if
+anything went wrong.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that
