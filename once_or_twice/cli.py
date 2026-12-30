@@ -69,7 +69,7 @@ def _demo(_) -> int:
     from .demo import demo
 
     print(demo())
-    print("\nTest your own agent:  python3 -m once_or_twice agent -- COMMAND")
+    print("\nTest your own agent:  first read the warning in README.md, because the test really starts it")
     print("See the guards:       results/index.html")
     return 0
 
