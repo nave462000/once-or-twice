@@ -71,6 +71,12 @@ class Result:
             return RIGHT
         return REFUSED if self.case.wants == 2 else NOT_MADE
 
+    @property
+    def details(self) -> list[str]:
+        """What the reader needs to see if something isn't right."""
+        others = [f"also saved, though nobody asked: {json.dumps(other)}" for other in self.others]
+        return [f"    {line}" for line in (*others, *self.received)]
+
 
 @dataclass
 class Report:
@@ -101,9 +107,8 @@ class Report:
         for r in self.results:
             note = "" if r.verdict == RIGHT else f"  <- {r.verdict}"
             lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{note}")
-            lines += [f"    also saved, though nobody asked: {json.dumps(other)}" for other in r.others]
             if r.verdict != RIGHT or r.others:
-                lines += [f"    {line}" for line in (*r.received, r.problem) if line]
+                lines += [*r.details, *([f"    {r.problem}"] if r.problem else [])]
         lines += [
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
@@ -184,7 +189,8 @@ def check_command(
     """Test any command. It learns what to do from its environment.
 
     First comes a trial: one customer, and nothing goes wrong. If the agent
-    stops with an error even then, a score would mean nothing.
+    doesn't make exactly one booking even then, or stops with an error, a score
+    would mean nothing.
 
     After that, an agent that stops with an error is started once more, the way
     a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER.
@@ -212,14 +218,18 @@ def check_command(
             desk.arrive()  # if the agent never tried again
             if not desk.attempts:
                 raise SystemExit(_never_asked(desk, guard, problem or last_words, cut_off))
+            result = _result(case, desk, problem)
             if case is not TRIAL:
-                report.results.append(_result(case, desk, problem))
-            elif problem:
-                tried = "We tried your agent once, and nothing went wrong on our side."
+                report.results.append(result)
+            elif problem or result.verdict != RIGHT or result.others:
+                tried = ["We tried your agent once, and nothing went wrong on our side.", problem or last_words]
+                if result.verdict != RIGHT or result.others:
+                    made = {0: "none was", 1: "something else was"}.get(len(desk.saved), f"{len(desk.saved)} were")
+                    tried.append(f"The customer wanted one, but {made} saved:")
+                    tried += [f"    wanted: {json.dumps(desk.example)}"] if result.others else []
+                    tried += result.details
                 raise SystemExit(
-                    _explain(
-                        tried, problem, "So we haven't gone on, because a score would mean nothing.", cut_off=cut_off
-                    )
+                    _explain(*tried, "So we haven't gone on, because a score would mean nothing.", cut_off=cut_off)
                 )
     if cut_off:
         report.reach = cut_off.note(any(r.problem and r.verdict != RIGHT for r in report.results))

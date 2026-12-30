@@ -208,10 +208,10 @@ the way and arrives just after the agent has tried again. Whenever something goe
 so the test doesn't show how long your agent would wait. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
-The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then,
-the test ends there and says why, because a score would mean nothing. After that, when your agent stops with
-an error, the test starts it once more, as a job queue would. The command fails if anything went wrong, so you
-can also use it in your automatic checks.
+The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then, or doesn't
+make exactly one booking, the test ends there and says why, because a score would mean nothing. After that, when your
+agent stops with an error, the test starts it once more, as a job queue would. The command fails if anything went
+wrong, so you can also use it in your automatic checks.
 
 **If your agent needs something else,** such as its AI model, name it with `--allow`, once for each host.
 Everything else stays out of reach:
