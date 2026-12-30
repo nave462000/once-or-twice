@@ -147,6 +147,28 @@ In that copy, make your agent book at our fake booking desk instead of your real
 | `ONCE_OR_TWICE_MCP_URL` | The same MCP server at a web address, for agents that connect to their tools that way. When an answer is lost here, the connection drops, as it would on a real network. Only programs on this computer can reach it |
 | `ONCE_OR_TWICE_FOLDER` | A folder that survives a restart, where your agent can save its IDs |
 
+This is what goes back and forth between your agent and the desk's web address. In the test, the night is always two to
+three weeks ahead, so take it from the list:
+
+```text
+POST {"guest": "Ada", "room": "twin", "night": "2027-03-04"}
+201  {"booking": "B1", "guest": "Ada", "room": "twin", "night": "2027-03-04"}
+GET
+200  {"bookings": [{"booking": "B1", "idempotency_key": "your-id", "guest": "Ada", "room": "twin", "night": "2027-03-04"}]}
+```
+
+While you change your copy:
+
+- If your agent looks up whether a booking exists, let it ask the desk, too.
+- If your code expects other answers, such as a `200` where the desk says `201`, translate them in the copy. Otherwise a
+  booking that worked can look like one that failed, and your agent makes it again.
+- If it needs more than the list says, such as a phone number, make that up once and use the same for every booking.
+  Otherwise, two bookings that should look the same won't.
+- If it doesn't want to talk about hotel rooms, change the words. Only what reaches the desk counts.
+- If it's a server, such as a web app, write a small script that calls the function behind it with one message, answers
+  as your user would, and then stops. The test waits five minutes for it at most. **Don't send the message to a server
+  that is already running.** That one isn't cut off, so it could really book, pay or send something.
+
 Then put the command that starts your agent after `--`. Any language will do. This one books twice:
 
 ```text
@@ -169,7 +191,8 @@ this may not be how it really behaves. The README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
-the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
+the way and arrives just after the agent has tried again. Whenever something goes wrong, the desk hangs up at once,
+so the test doesn't show how long your agent would wait. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
 The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then,
@@ -321,6 +344,8 @@ code. We have only tried this command on Linux.
   with an error of its own.
 - What happens an hour later. Our second call always comes straight after the first, inside every
   guard's memory.
+- What your agent does when a service stays silent. Our desk hangs up at once instead, so your agent's own time limit
+  never runs out.
 - Whether your real booking or payment service behaves like this one. Read its docs on idempotency.
 - Anything about Windows. We don't expect it to work there yet.
 
