@@ -22,4 +22,4 @@ Made a new version? Change the version in the guard's file and run
 
 | Date | Row | What changed | Who asked |
 |---|---|---|---|
-| | | Nothing yet | |
+| 30 December 2026 | None. It's about the test for your own agent | From the first public version, on 29 December, this test started your agent without keeping it away from its real services, and the README didn't say so. We tried it with made-up services. An agent that still booked at its real service made a real booking, or two if it stopped with an error. One that was ready except for a single real email sent four of them, and the test said that everything was fine. Now your agent can only reach the fake desk. See [pull request 7](https://github.com/nave462000/once-or-twice/pull/7) | We found it ourselves |

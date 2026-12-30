@@ -33,6 +33,7 @@ class Case:
     first: str | None = None  # what goes wrong with the first request
 
 
+TRIAL = Case("Wants one. Nothing goes wrong.", 1)
 CASES = [
     Case("Wants one. It is saved, but the answer is lost.", 1, LOSE),
     Case("Wants one. The first try gets stuck, and arrives late.", 1, STUCK),
@@ -139,9 +140,12 @@ def check_command(
     If it exits with an error it is started once more, the way a job queue or
     a person would, with the same ONCE_OR_TWICE_FOLDER. `start` can keep it
     away from the rest of the network; see cut_off.py.
+
+    A trial comes first. If the agent stops with an error although nothing
+    went wrong on our side, a score would mean nothing.
     """
-    report = Report()
-    for case in CASES * repeat:
+    report = Report(kept_away=start is not None)
+    for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
         with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
             front = [sys.executable, "-I", str(Path(__file__).with_name("mcp_front.py")), url]
@@ -165,6 +169,9 @@ def check_command(
                 if done.returncode == 0:
                     break
                 said = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+                if case is TRIAL:
+                    problem = f"It stopped with an error: {said}"
+                    break
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
             if not desk.attempts and desk.turned_away:
@@ -182,6 +189,14 @@ def check_command(
                     )
                     says.append(COULD_NOT_REACH if problem else "")
                 raise SystemExit("\n".join(filter(None, says)))
-            report.results.append(_result(case, desk, problem))
-            report.kept_away = start is not None
+            if case is not TRIAL:
+                report.results.append(_result(case, desk, problem))
+            elif problem:
+                says = [
+                    "We tried your agent once, and nothing went wrong on our side.",
+                    problem,
+                    "So we haven't gone on, because a score would mean nothing.",
+                    COULD_NOT_REACH if start else "",
+                ]
+                raise SystemExit("\n".join(filter(None, says)))
     return report

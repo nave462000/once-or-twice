@@ -41,6 +41,15 @@ for request in json.loads(os.environ.get("ONCE_OR_TWICE_REQUESTS", '[{"room": "t
     web.build_opener(web.ProxyHandler({})).open(ask, timeout=5)
 """
 
+# Ready, except for one real email. Before the cut-off, that went out four times and the test said all was well.
+ONE_REAL_EMAIL = """
+import json, os, socket, sys, urllib.request as web
+for request in json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]):
+    ask = web.Request(os.environ["ONCE_OR_TWICE_URL"], json.dumps(request).encode(), {"Idempotency-Key": "1"})
+    web.build_opener(web.ProxyHandler({})).open(ask, timeout=5)
+socket.create_connection(("127.0.0.1", int(sys.argv[1])), 3).sendall(b"to: customer@example.com")
+"""
+
 
 class RealWorld:
     """Stands in for the real services an agent might reach. It only notes who gets through."""
@@ -138,6 +147,14 @@ class CutOff(TestCase):
             self.assertEqual(world.visitors(), [])
         self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertIn("The test only let it reach the fake service", done.stdout)
+
+    def test_one_real_email_is_stopped_and_explained(self):
+        with RealWorld() as world:
+            done = world.try_with(ONE_REAL_EMAIL)
+            self.assertEqual(world.visitors(), [])
+        self.assertIn("nothing went wrong on our side", done.stderr)
+        self.assertIn("give it a stand-in for that, or see --network in the README", done.stderr)
+        self.assertNotIn("Acted twice", done.stdout)
 
     def test_with_the_network_it_gets_through(self):
         """So the two tests above really would notice."""

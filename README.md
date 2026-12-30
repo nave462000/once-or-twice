@@ -122,7 +122,7 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
 
-**The test really starts your agent,** up to eight times. So that nothing real gets booked, paid or sent,
+**The test really starts your agent,** up to nine times. So that nothing real gets booked, paid or sent,
 your agent can only reach our fake booking desk: not the internet, and no other program on your computer.
 If your computer can't cut it off like that, the test stops before it starts your agent. Your agent can
 still change files, so test a copy of it.
@@ -154,8 +154,10 @@ Acted twice: 2 of 3    Wrongly refused: 0 of 1
 the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
-If your agent stops with an error, the test starts it once more, as a job queue would. The command fails if
-anything went wrong, so you can also use it in your automatic checks.
+The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then,
+the test ends there and says why, because a score would mean nothing. After that, when your agent stops with
+an error, the test starts it once more, as a job queue would. The command fails if anything went wrong, so you
+can also use it in your automatic checks.
 
 **If your agent needs the internet to reach its AI model,** add `--network`. Then nothing stops it from
 calling your real service, so first take every such call out of the copy. A model doesn't always do the
