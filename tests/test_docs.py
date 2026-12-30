@@ -1,6 +1,7 @@
 """What we tell readers has to be what the code does."""
 
 import copy
+import json
 import os
 import re
 import shlex
@@ -10,9 +11,11 @@ import tempfile
 import uuid
 from pathlib import Path
 from unittest import TestCase, mock
+from urllib.request import Request, urlopen
 
 from once_or_twice import page, readme, results
 from once_or_twice.clients import corrected
+from once_or_twice.http_front import serve
 from once_or_twice.service import LOSE, NoReply
 from once_or_twice.services.booking import BookingDesk
 from once_or_twice.situations import REFUSED
@@ -66,6 +69,19 @@ class Readme(TestCase):
 
     def examples(self):
         return re.findall(r"```python\n(.*?)```", README, flags=re.S)
+
+    def test_what_goes_back_and_forth(self):
+        talk = README.partition("```text\nPOST ")[2].partition("```")[0]
+        question, answer, _, bookings = [line.partition("{")[2] for line in f"POST {talk}".splitlines()]
+        self.assertEqual([line.split()[0] for line in talk.splitlines()[1:]], ["201", "GET", "200"])
+        with serve(BookingDesk()) as url:
+            address, key = f"{url}/bookings", json.loads("{" + bookings)["bookings"][0]["idempotency_key"]
+            for request, status, shown in (
+                (Request(address, b"{" + question.encode(), {"Idempotency-Key": key}), 201, answer),
+                (address, 200, bookings),
+            ):
+                with urlopen(request) as said:
+                    self.assertEqual((said.status, said.read().decode()), (status, "{" + shown))
 
     def test_the_table_matches_the_results(self):
         self.assertIn(readme.table(results.published()), README, "run readme.table() again")
