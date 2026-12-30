@@ -18,6 +18,8 @@ clean score. The README explains --allow, which is safer."""
 
 AS_ROOT = "You're running this as root, so your agent can still send mail and schedule jobs on this computer."
 
+SHARE = "https://github.com/nave462000/once-or-twice/issues/new?template=result.yml"
+
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -128,6 +130,8 @@ def _agent(options) -> int:
         report.in_doubt = True
         report.reach = OPEN
     print(report)
+    if sys.stdout.isatty() and "CI" not in os.environ:  # for a person. We only show the link, and never send anything
+        print(f"\nShare your result, if you like:  {SHARE}")
     return 0 if report.all_right else 1
 
 

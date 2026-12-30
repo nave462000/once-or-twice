@@ -291,6 +291,10 @@ def test_my_agent():
 error books twice. Making the ID in an earlier step fixes it, because the ID is then saved in the
 checkpoint. We ran it with and without the fix, on LangGraph 1.3.6.
 
+**Whatever came out, others can learn from it.** If you like,
+[share your result](https://github.com/nave462000/once-or-twice/issues/new?template=result.yml). Everyone can read
+it, so read it first, and leave out names, customers' details and keys. The test itself never sends anything.
+
 ### Test your own guard
 
 Write a small file that says how to start your guard:

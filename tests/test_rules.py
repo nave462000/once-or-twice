@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
+from once_or_twice import cli
+
 ROOT = Path(__file__).parent.parent
 PACKAGE = ROOT / "once_or_twice"
 FILES = sorted(PACKAGE.rglob("*.py"))
@@ -56,5 +58,8 @@ class Rules(TestCase):
         for file in FILES:
             text = file.read_text(encoding="utf-8")
             self.assertNotIn("0.0.0.0", text, file.name)
+            if file.name == "cli.py":  # it shows people one link, and does nothing else with it
+                self.assertEqual((text.count(cli.SHARE), text.count("SHARE")), (1, 2))
+                text = text.replace(cli.SHARE, "")
             if file.parent.name != "guards" and file.name != "reproduce.py":
                 self.assertNotRegex(text, r"https://", f"{file.name} mentions an address on the internet")
