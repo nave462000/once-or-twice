@@ -1,17 +1,20 @@
 """Testing someone's own agent."""
 
 import os
+import subprocess
 import sys
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import TestCase, mock, skipUnless
 from uuid import uuid4
 
 from once_or_twice import agents, check_agent
 from once_or_twice.agents import CASES, TRIAL, _environment, _result, check_command
 from once_or_twice.clients import books_twice, corrected
 from once_or_twice.services.booking import BookingDesk
+
+from .support import can_cut_off
 
 HERE = Path(__file__).parent
 EXAMPLES = HERE.parent / "examples"
@@ -135,6 +138,24 @@ class Commands(TestCase):
         ):
             with self.subTest(says), self.assertRaisesRegex(SystemExit, says):
                 check_command(python(agent))
+
+    @skipUnless(can_cut_off(), "it can't cut an agent off here")
+    def test_the_closing_note_only_doubts_what_is_doubtful(self):
+        def note(agent):
+            command = [sys.executable, "-m", "once_or_twice", "agent", "--", sys.executable, "-c", agent]
+            done = subprocess.run(command, cwd=HERE.parent, capture_output=True, text=True)
+            return (done.stdout or done.stderr).partition("Your agent could reach")[2]
+
+        for fine in (EXAMPLES / "corrected.py").read_text(), CRASHES:  # we made the second one stop, by losing answers
+            says = note(fine)
+            self.assertIn("If it needed more, such as a database, it had to do without. Then this may not be", says)
+            self.assertIn("the README explains what to do", says)
+            self.assertNotIn("Being cut off can also stop", says)
+        says = note("raise SystemExit('no model')")
+        self.assertIn("If it needs more, such as an AI model or a database, the README explains what to do.", says)
+        self.assertIn("Being cut off can also stop", says)
+        says = note("import os; raise PermissionError(13, os.strerror(13), '/somewhere')")
+        self.assertNotIn("Permission denied", says, "it's in the message above already")
 
     def test_started_with_uvx_the_agent_still_gets_its_own_python(self):
         """uvx puts a Python of its own first in the PATH, without the agent's packages."""

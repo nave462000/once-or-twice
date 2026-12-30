@@ -199,8 +199,8 @@ Acted twice: 2 of 3    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
 It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
-If it needs anything else, such as an AI model or a database,
-this may not be how it really behaves. The README explains what to do.
+If it needed more, such as a database, it had to do without. Then this may not be how it really behaves,
+and the README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
@@ -264,8 +264,8 @@ Acted twice: 1 of 3    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
 It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
-If it needs anything else, such as an AI model or a database,
-this may not be how it really behaves. The README explains what to do.
+If it needed more, such as a database, it had to do without. Then this may not be how it really behaves,
+and the README explains what to do.
 ```
 
 If your agent acted twice although your own code never tries again, look at the library that makes the
