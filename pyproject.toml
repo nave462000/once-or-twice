@@ -11,6 +11,22 @@ requires-python = ">=3.9"
 dependencies = []
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["ai-agents", "idempotency", "mcp", "retries", "testing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Source = "https://github.com/nave462000/once-or-twice"
+Results = "https://nave462000.github.io/once-or-twice/results/"
+Corrections = "https://github.com/nave462000/once-or-twice/blob/main/CORRECTIONS.md"
+Issues = "https://github.com/nave462000/once-or-twice/issues"
 
 [project.scripts]
 once-or-twice = "once_or_twice.cli:main"
