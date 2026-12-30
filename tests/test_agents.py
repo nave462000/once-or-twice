@@ -6,9 +6,10 @@ import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 from unittest import TestCase, mock
+from uuid import uuid4
 
 from once_or_twice import agents, check_agent
-from once_or_twice.agents import CASES, TRIAL, _environment, check_command
+from once_or_twice.agents import CASES, TRIAL, _environment, _result, check_command
 from once_or_twice.clients import books_twice, corrected
 from once_or_twice.services.booking import BookingDesk
 
@@ -146,6 +147,79 @@ class Commands(TestCase):
         with self.assertRaisesRegex(SystemExit, "never asked the booking desk for a booking"):
             check_command(python("print('hello')"))
 
+    def test_an_agent_that_hides_its_errors(self):
+        """Many agents catch an error, write it down and end as if all went well."""
+        hides = """import sys; print(*range(1, 8), "Loading 9%\\rno key: \\x1b[31mnothing was booked\\x1b[0m", sep="\\n")
+sys.stdout.flush(); sys.stdout.buffer.write(b"\\xfc\\n"); print("bye", file=sys.stderr); sys.exit(int(sys.argv[1]))"""
+        last_words = "The last lines it printed:\n    6\n    7\n    Loading 9%\n    no key: nothing was booked\n    \ufffd\n    bye"
+        for exit_code, before in (0, "ONCE_OR_TWICE_MCP_URL."), (1, "It stopped with an error: bye"):
+            with self.subTest(exit_code), self.assertRaises(SystemExit) as stopped:
+                check_command([*python(hides), str(exit_code)])
+            self.assertIn(f"{before}\n{last_words}", str(stopped.exception))
+        with self.assertRaisesRegex(SystemExit, "It printed nothing"):
+            check_command(python("pass"))
+
+    def test_the_line_that_names_the_error(self):
+        java = """Exception in thread "main" java.io.IOException: no room
+	at java.base/sun.nio.fs.UnixException.translate(UnixException.java:90)
+	at Agent.main(Agent.java:7)"""
+        for printed, named in (
+            (java, "java.io.IOException: no room$"),
+            ("no room\nexit status 1", "error: no room\nThe last lines"),
+            ("no room\n+-----+", "error: no room\nThe last lines"),
+        ):
+            with self.subTest(named), self.assertRaisesRegex(SystemExit, named):
+                check_command(python(f"import sys; sys.exit({printed!r})"))
+
+    def test_a_wrong_line_says_what_the_desk_received(self):
+        report = str(check_command([sys.executable, str(EXAMPLES / "books_twice.py")]))
+        self.assertIn(
+            """answer is lost.                1      2  <- acted twice
+    request 1, without an ID: saved as B1, answer lost
+    request 2, without an ID: saved as B2
+""",
+            report,
+        )
+        self.assertNotIn("nothing saved", report, "that line was right")
+
+    def test_ids_of_every_kind(self):
+        def booked_with(*keys):
+            desk = BookingDesk()
+            for key in keys:
+                desk.act(desk.example, key)
+            return _result(CASES[0], desk).received
+
+        one, other = uuid4(), uuid4()
+        self.assertEqual(booked_with(one, 7)[1], "request 2, ID 7: saved as B2")
+        self.assertIn(f"ID {one}:", booked_with(one)[0])
+        for odd in "two\nlines", "\ud800":
+            (line,) = booked_with(odd)
+            self.assertEqual(line.encode().splitlines(), [line.encode()], "it has to fit in one line")
+        for start, end in ("agent-", "-2027-03-04-twin"), ("x" * 200, ""), ("", "x" * 200):
+            lines = booked_with(f"{start}{one}{end}", f"{start}{other}{end}")
+            self.assertEqual(len({line.split("ID ")[1] for line in lines}), 2, "they aren't the same")
+            self.assertLess(max(map(len, lines)), 150)
+
+    def test_many_requests(self):
+        """An agent may try very often. The bookings matter most."""
+        desk = BookingDesk()
+        for number in range(9):
+            desk.act(desk.example, "same" if number < 8 else "new")
+        *lines, more = _result(CASES[0], desk).received
+        self.assertEqual((len(lines), lines[-1], more), (6, "request 9, ID new: saved as B2", "and 3 more"))
+
+    def test_a_request_that_the_desk_cannot_read(self):
+        """Otherwise it would look as if the agent never asked for the second one."""
+        bad = """import json, os, urllib.request as web
+for number, room in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
+    body = b"room=twin" if number else json.dumps(room).encode()
+    for _ in range(2):
+        try: web.urlopen(web.Request(os.environ["ONCE_OR_TWICE_URL"], body, {"Idempotency-Key": "1"})); break
+        except OSError: pass"""
+        self.assertRegex(
+            str(check_command(python(bad))), "(?m)<- wrongly refused\n.*saved as B1\n    2 more .*couldn't read"
+        )
+
     def test_an_agent_that_sends_something_else(self):
         """It did contact the desk, so don't say that it never asked."""
         form = "import os, urllib.request as u; u.urlopen(os.environ['ONCE_OR_TWICE_URL'], b'guest=Ada&room=twin')"
@@ -179,8 +253,16 @@ class Commands(TestCase):
         self.assertEqual(BookingDesk.example["night"], "2027-03-04", "the guards' published results have this one")
 
     def test_an_agent_that_never_stops(self):
-        with self.assertRaisesRegex(SystemExit, "still running after 1 seconds"):
-            check_command(python("import threading; threading.Event().wait()"), limit=1)
+        waits = "print('waiting for messages'); import threading; threading.Event().wait()"
+        with self.assertRaisesRegex(
+            SystemExit, "still running after 1 seconds(.|\n)*end by itself(.|\n)*waiting for mess"
+        ):
+            check_command(python(waits), limit=1)
+
+    def test_an_agent_that_only_waits_forever_when_an_answer_is_lost(self):
+        waits = CRASHES.replace("urlopen(R", "try: urlopen(R") + "    except OSError: import time; time.sleep(9)"
+        with self.assertRaisesRegex(SystemExit, "It is saved, but the answer is lost"):
+            check_command(python(waits), limit=2)
 
     def test_repeat(self):
         self.assertEqual(

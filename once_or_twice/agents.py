@@ -49,6 +49,7 @@ class Result:
     saved: int
     others: list[dict]  # things nobody asked for
     problem: str  # what to tell the reader if the agent stopped with an error
+    received: tuple[str, ...] = ()  # every request that reached the service, and what came of it
 
     @property
     def verdict(self) -> str:
@@ -89,7 +90,8 @@ class Report:
             note = "" if r.verdict == RIGHT else f"  <- {r.verdict}"
             lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{note}")
             lines += [f"    also saved, though nobody asked: {json.dumps(other)}" for other in r.others]
-            lines += [f"    {r.problem}"] if r.problem and r.verdict != RIGHT else []
+            if r.verdict != RIGHT or r.others:
+                lines += [f"    {line}" for line in (*r.received, r.problem) if line]
         lines += [
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
@@ -116,7 +118,28 @@ def _make_it_soon(service: Service) -> None:
 
 def _result(case: Case, service: Service, problem: str = "") -> Result:
     saved = [{name: s.details[name] for name in service.fields} for s in service.saved]
-    return Result(case, saved.count(service.example), [s for s in saved if s != service.example], problem)
+    others = [s for s in saved if s != service.example]
+    return Result(case, saved.count(service.example), others, problem, tuple(_received(service)))
+
+
+def _received(service: Service) -> list[str]:
+    """Each request and what came of it. If there are many, the first few and those that saved something."""
+    lines = [f"request {a.number}, {_short(a.key)}: {a.outcome[:100]}" for a in service.attempts]
+    if len(lines) > 6:
+        shown = lines[:5] + [line for line in lines[5:] if " saved as " in line][:5]
+        lines = [*shown, f"and {len(lines) - len(shown)} more"] if len(shown) < len(lines) else lines
+    if service.turned_away:
+        number, answer = len(service.turned_away), service.turned_away[-1][:100]
+        lines.append(f"{number} more that the {service.name} couldn't read. It answered: {answer}")
+    return lines
+
+
+def _short(key: object) -> str:
+    """An ID can be anything, even with a line break in it. Long ones often differ only in the middle or at the end."""
+    if not key:
+        return "without an ID"
+    shown = repr(str(key))[1:-1]
+    return f"ID {shown}" if len(shown) <= 100 else f"ID {shown[:48]}...{shown[-48:]}"
 
 
 def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = True) -> Report:
@@ -165,16 +188,16 @@ def check_command(
             environment |= cut_off.environment if cut_off else {}
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
-                said = _run(to_run, environment, limit, cut_off)
+                said, last_words = _run(to_run, environment, limit, case, cut_off)
                 if not said:
                     break
                 if case is TRIAL:
-                    problem = f"It stopped with an error: {said}"
+                    problem = "\n".join(filter(None, [f"It stopped with an error: {said}", last_words]))
                     break
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
             if not desk.attempts:
-                raise SystemExit(_never_asked(desk, guard, problem, cut_off))
+                raise SystemExit(_never_asked(desk, guard, problem or last_words, cut_off))
             if case is not TRIAL:
                 report.results.append(_result(case, desk, problem))
             elif problem:
@@ -201,6 +224,7 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
         "ONCE_OR_TWICE_MCP": json.dumps(server),
         "ONCE_OR_TWICE_MCP_URL": f"{url}/mcp",
         "ONCE_OR_TWICE_FOLDER": folder,
+        "PYTHONUNBUFFERED": "1",  # otherwise, what a Python agent printed is lost when we have to stop it
     }
     ours = Path(sys.prefix, "bin")
     if "UV" in os.environ and os.environ.get("VIRTUAL_ENV") != sys.prefix:
@@ -212,19 +236,37 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
     return environment
 
 
-def _run(command: list[str], environment: dict, limit: float, cut_off: CutOff | None) -> str:
-    """Start the agent and wait for it. If it stops with an error, return the line that names it."""
+def _run(command: list[str], environment: dict, limit: float, case: Case, cut_off: CutOff | None) -> tuple[str, str]:
+    """Start the agent and wait for it. Returns what went wrong, if anything, and the last lines it printed, unless
+    they would only say the same."""
     try:
-        done = subprocess.run(
-            command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit
-        )
-    except subprocess.TimeoutExpired:
-        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", cut_off=cut_off)) from None
+        done = subprocess.run(command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit)
+    except subprocess.TimeoutExpired as slow:
+        still = f"The agent was still running after {limit:.0f} seconds."
+        why = f"It ended by itself when nothing went wrong, but not with this customer:\n    {case.says}"
+        if case is TRIAL:
+            why = "The command has to end by itself. If your agent is a server, start a small script instead that\n"
+            why += "calls the function behind it once."
+        raise SystemExit(_explain(still, why, _last_words(slow.stdout, slow.stderr), cut_off=cut_off)) from None
+    last_words = _last_words(done.stdout, done.stderr)
     if done.returncode == 0:
-        return ""
-    lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
+        return "", last_words
+    lines = [line.strip(" \t|+-") for line in _lines(done.stderr)]
+    lines = [line for line in lines if line and not re.match(r"at \S+\(|exit status \d+$", line)]  # as in Java and Go
     errors = [line for line in lines if re.search(r"(Error|Exception)\b|\bErrno\b", line)]
-    return (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
+    return (errors or lines or [f"exit code {done.returncode}"])[-1], "" if errors else last_words
+
+
+def _last_words(*printed: bytes | None) -> str:
+    """Some agents catch their own errors and only write them down."""
+    lines = [f"    {line[:160]}" for text in printed for line in _lines(text)[-5:]]
+    return "\n".join(["The last lines it printed:", *lines]) if lines else "It printed nothing."
+
+
+def _lines(printed: bytes | None) -> list[str]:
+    """Without colours and empty lines, and in whatever language."""
+    text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", (printed or b"").decode(errors="replace"))
+    return [line for line in text.splitlines() if line.strip()]
 
 
 def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None) -> str:
