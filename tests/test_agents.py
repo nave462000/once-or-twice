@@ -1,5 +1,6 @@
 """Testing someone's own agent."""
 
+import os
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -7,7 +8,7 @@ from pathlib import Path
 from unittest import TestCase, mock
 
 from once_or_twice import agents, check_agent
-from once_or_twice.agents import CASES, check_command
+from once_or_twice.agents import CASES, TRIAL, _environment, check_command
 from once_or_twice.clients import books_twice, corrected
 from once_or_twice.services.booking import BookingDesk
 
@@ -106,6 +107,21 @@ class Commands(TestCase):
             with self.assertRaisesRegex(SystemExit, "nothing went wrong on our side(.|\n)*no email today"):
                 check_command(python(books_then_stops))
             self.assertEqual(starts.read_text(), "x")
+
+    def test_started_with_uvx_the_agent_still_gets_its_own_python(self):
+        """uvx puts a Python of its own first in the PATH, without the agent's packages."""
+        before, turned = (os.pathsep.join(places) for places in (("/ours/bin", "/yours"), ("/yours", "/ours/bin")))
+        for how, around, expected in (
+            ("uvx", {"UV": "/uv"}, turned),
+            ("uvx, with an environment that you activated", {"UV": "/uv", "VIRTUAL_ENV": "/another"}, turned),
+            ("uv run", {"UV": "/uv", "VIRTUAL_ENV": "/ours"}, before),
+            ("an environment that is only in the PATH, as in many containers", {}, before),
+        ):
+            started = mock.patch.dict(os.environ, {"PATH": before, **around}, clear=True)
+            with self.subTest(how), started, mock.patch.object(sys, "prefix", "/ours"):
+                desk = BookingDesk()
+                environment = _environment(desk, TRIAL, [desk.example], "http://127.0.0.1:1", "/tmp", "")
+                self.assertEqual(environment["PATH"], expected)
 
     def test_mcp_with_and_without_a_guard(self):
         self.assertEqual(check_command(python(SPEAKS_MCP)).acted_twice, (2, 3))
