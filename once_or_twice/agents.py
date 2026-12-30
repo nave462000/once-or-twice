@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -143,10 +144,11 @@ def check_command(
                 "ONCE_OR_TWICE_REQUESTS": json.dumps(requests),
                 "ONCE_OR_TWICE_URL": f"{url}/{desk.path}",
                 "ONCE_OR_TWICE_MCP": json.dumps(server),
+                "ONCE_OR_TWICE_MCP_URL": f"{url}/mcp",
                 "ONCE_OR_TWICE_FOLDER": folder,
             }
             if guard:  # it sits in front of the MCP server, so don't offer a way around it
-                del environment["ONCE_OR_TWICE_URL"]
+                del environment["ONCE_OR_TWICE_URL"], environment["ONCE_OR_TWICE_MCP_URL"]
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
                 try:
@@ -155,7 +157,9 @@ def check_command(
                     raise SystemExit(f"The agent was still running after {limit:.0f} seconds.") from None
                 if done.returncode == 0:
                     break
-                said = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+                lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
+                errors = [line for line in lines if re.search(r"(Error|Exception)\b.*: ", line)]
+                said = (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
             if not desk.attempts and desk.turned_away:
@@ -163,7 +167,7 @@ def check_command(
                     f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
                 )
             if not desk.attempts:
-                where = "It can find the desk in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
+                where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
                 if guard:
                     where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
                 raise SystemExit(

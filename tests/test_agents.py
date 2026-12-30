@@ -35,6 +35,25 @@ for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]
 server.stdin.close()
 """
 
+# An agent whose MCP server is at a web address. It sends a call again when the connection drops.
+SPEAKS_MCP_OVER_THE_WEB = """
+import http.client, json, os
+from urllib.parse import urlsplit
+address = urlsplit(os.environ["ONCE_OR_TWICE_MCP_URL"])
+def ask(number, method, **params):
+    connection = http.client.HTTPConnection(address.netloc)
+    message = {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
+    connection.request("POST", address.path, json.dumps(message))
+    return json.loads(connection.getresponse().read())["result"]
+ask(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "test", "version": "1"})
+for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]), 1):
+    request.update(ID)
+    try:
+        ask(number, "tools/call", name="book_room", arguments=request)
+    except ConnectionError:
+        ask(number, "tools/call", name="book_room", arguments=request)
+"""
+
 
 def python(code):
     return [sys.executable, "-c", code]
@@ -80,6 +99,15 @@ class Commands(TestCase):
         self.assertEqual(check_command(python(SPEAKS_MCP)).acted_twice, (2, 3))
         guard = f"{sys.executable} {HERE / 'toy_proxy.py'} 'compares details' {{folder}} --"
         self.assertEqual(check_command(python(SPEAKS_MCP), guard=guard).wrongly_refused, (1, 1))
+
+    def test_mcp_at_a_web_address(self):
+        without_id = SPEAKS_MCP_OVER_THE_WEB.replace("ID", "{}")
+        with_id = SPEAKS_MCP_OVER_THE_WEB.replace("ID", "{'idempotency_key': str(number)}")
+        self.assertEqual(check_command(python(without_id)).acted_twice, (2, 3))
+        report = check_command(python(with_id))
+        self.assertEqual((report.acted_twice, report.wrongly_refused), ((0, 3), (0, 1)))
+        with self.assertRaisesRegex(SystemExit, "that is where the guard sits"):
+            check_command(python(without_id), guard="no-such-guard proxy --")
 
     def test_an_agent_cannot_go_around_the_guard(self):
         """Over HTTP the guard would never see it, and the result would look normal."""
