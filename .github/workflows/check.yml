@@ -1,5 +1,5 @@
-# Every change: the tests. A changed guard: run it again.
-# Every week, or when someone presses "Run workflow": do the published results still hold?
+# Every change: the tests on Linux. A changed guard: run it again.
+# Every week, or when someone presses "Run workflow": the tests on a Mac, and do the published results still hold?
 name: check
 on:
   push:
@@ -12,11 +12,10 @@ permissions:
   contents: read
 jobs:
   tests:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04 # newer Ubuntu machines don't offer Python 3.9
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest] # newer Ubuntu machines don't offer Python 3.9
         python: ["3.9", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +23,21 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest
+  tests-on-a-mac: # GitHub is often short of Macs, and a change shouldn't show as failing because none was free
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: |
+            3.9
+            3.12
+            3.14
+      - run: python3.9 -m unittest
+      - run: python3.12 -m unittest
+      - run: python3.14 -m unittest
   changed-guards:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
