@@ -109,6 +109,33 @@ class Commands(TestCase):
                 check_command(python(books_then_stops))
             self.assertEqual(starts.read_text(), "x")
 
+    def test_an_agent_that_does_not_book_once_when_nothing_goes_wrong(self):
+        """Then something else is wrong, maybe only in the copy, and it isn't about lost answers."""
+        twice = CRASHES + "    urlopen(Request(os.environ['ONCE_OR_TWICE_URL'], json.dumps(request).encode()))\n"
+        two_requests = "2 were saved:\n    request 1, without an ID: saved as B1\n    request 2, .* B2\n"
+        another_day = "dumps({**request, 'night': '2030-01-01'})"
+        no_day = CRASHES.replace("dumps(request)", "dumps({**request, 'night': ''})").replace(
+            "urlopen(R", "try: urlopen(R"
+        )
+        for agent, says in (
+            (twice, f"wanted one, but {two_requests}So we haven't gone on"),
+            (twice + "raise SystemExit('no email today')", f"no email today\n(.*\n)*.*{two_requests}"),
+            (
+                CRASHES.replace("dumps(request)", another_day),
+                'something else was saved:\n    wanted: {"guest": "Ada".*\n    also saved, though nobody asked: .*2030',
+            ),
+            (
+                twice.replace("dumps(request)", another_day, 1),
+                "2 were saved:\n    wanted: .*\n    also saved, though .*2030",
+            ),
+            (
+                f"{no_day}    except OSError: print('no such file')",
+                "last lines it printed:\n    no such file\n.* none was saved:\n    request 1, .*: refused: missing night\n",
+            ),
+        ):
+            with self.subTest(says), self.assertRaisesRegex(SystemExit, says):
+                check_command(python(agent))
+
     def test_started_with_uvx_the_agent_still_gets_its_own_python(self):
         """uvx puts a Python of its own first in the PATH, without the agent's packages."""
         before, turned = (os.pathsep.join(places) for places in (("/ours/bin", "/yours"), ("/yours", "/ours/bin")))
