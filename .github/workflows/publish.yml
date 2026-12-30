@@ -15,10 +15,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 .github/check_release.py "$TAG"
+      - run: python3 -m unittest
+      - run: python3 .github/check_release.py "$TAG" # last, because it changes the README
         env:
           TAG: ${{ github.event.release.tag_name }}
-      - run: python3 -m unittest
       - run: pipx run build==1.6.1
       - run: pipx run twine==7.0.0 check --strict dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
