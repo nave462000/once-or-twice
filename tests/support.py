@@ -8,6 +8,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ import threading
 from contextlib import closing
 from pathlib import Path
 
-from once_or_twice import mcp_front, results
+from once_or_twice import cut_off, mcp_front, results
 from once_or_twice.guards import LIBRARY, PROXY, WEB, find
 from once_or_twice.http_front import describe, serve
 from once_or_twice.page import AFTER_AN_ERROR
@@ -32,6 +33,15 @@ def can_cut_off() -> bool:
         return True
     code = "from once_or_twice import cut_off\ntry: cut_off.CutOff()\nexcept SystemExit: raise SystemExit(77)"
     return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != 77
+
+
+def ways_to_cut_off() -> dict[str, list[str]]:
+    """How to start our command: as anyone would and, on Linux, also in the way it uses where the first isn't allowed."""
+    ways = {"as usual": [sys.executable, "-m", "once_or_twice"]}
+    if sys.platform == "linux" and platform.machine() in cut_off.NUMBERS and cut_off._landlock_version() >= 4:
+        code = "import sys; from once_or_twice import cli, cut_off; cut_off._own_network = lambda: False"
+        ways["the second way"] = [sys.executable, "-c", f"{code}; sys.exit(cli.main(sys.argv[1:]))"]
+    return ways
 
 
 class ServiceTest:

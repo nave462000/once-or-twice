@@ -191,17 +191,19 @@ same answer.
 Good to know:
 
 - The list only has web addresses. Mail sent over SMTP, databases and other programs on your computer are out of
-  reach too, but we can't see that your agent asked for them. If it quietly carries on without them, a result can
-  look better than it should.
+  reach too, but we can't always see that your agent asked for them. If it quietly carries on without them, a result
+  can look better than it should.
 - Naming a host only helps if your agent's library uses the web proxy in the usual environment variables. Most do.
-  If your agent never gets through to a host you named, the result says so, and the command fails.
+  On some Linux systems, such as Ubuntu 24.04, that also goes for programs on your own computer, so a test database
+  stays out of reach there. If your agent never gets through to a host you named, the result says so, and the command
+  fails.
 - As a last resort, `--network` opens everything. It doesn't work with `--repeat` and never gives a clean score,
   because something real may have happened.
 - What runs at the AI company itself isn't cut off, such as its own web search, or a remote MCP server that you
   connected there.
 - Browsers and some kinds of worker processes don't run while they're cut off. Python's workers do if you start them
-  with "spawn". On a Mac, and on some Linux systems
-  such as Ubuntu 24.04, the same goes for servers that your agent starts for itself.
+  with "spawn". On a Mac, and on some Linux systems such as Ubuntu 24.04, servers that your agent starts for itself
+  don't run either.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that

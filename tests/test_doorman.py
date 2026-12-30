@@ -1,9 +1,11 @@
 """An agent may reach the hosts that were named, and the result lists the others that it asked for."""
 
 import os
+import socket
 import subprocess
 import sys
 import threading
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler
 from unittest import TestCase, mock, skipUnless
 
@@ -11,7 +13,7 @@ from once_or_twice import cli
 from once_or_twice.doorman import Doorman, split
 from once_or_twice.http_front import _Server
 
-from .support import ROOT, can_cut_off
+from .support import ROOT, can_cut_off, ways_to_cut_off
 
 # It asks its model before each booking. It also still sends a real email, but nobody notices when that fails.
 FORGOT_THE_EMAIL = """
@@ -47,13 +49,28 @@ for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]
 """
 
 
-class Outside:
-    """Stands in for the internet, as the proxy that you need to get out. It notes whom the agent reached."""
+# Someone changed this one's database to a stand-in on this computer, but forgot one place. The port is the same.
+FORGOT_ONE_PLACE = """
+import json, os, socket, sys, urllib.request as web
+real, port = sys.argv[1], sys.argv[2]
+for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
+    assert web.urlopen(f"http://localhost:{port}/think").read() == b"book it"
+    try: socket.create_connection((real, int(port)), 5).sendall(b"GET /forgotten HTTP/1.1\\r\\n\\r\\n")
+    except OSError: pass
+    booking = web.Request(os.environ["ONCE_OR_TWICE_URL"], json.dumps(request).encode(), {"Idempotency-Key": str(number)})
+    try: web.urlopen(booking)
+    except OSError: web.urlopen(booking)
+"""
 
-    def __enter__(self):
+
+class Host:
+    """A web server that notes what it was asked for. As a proxy, it stands in for the whole internet."""
+
+    def __init__(self, address="127.0.0.1", port=0, hangs_up=True):
         self.reached = reached = set()
 
-        class Host(BaseHTTPRequestHandler):
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
             inside = ""
 
             def do_GET(self):
@@ -63,6 +80,8 @@ class Outside:
                 self.send_header("Content-Length", "7")
                 self.end_headers()
                 self.wfile.write(b"book it")
+                if not hangs_up:  # although it was asked to
+                    self.close_connection = False
 
             do_POST = do_GET
 
@@ -75,68 +94,162 @@ class Outside:
             def log_message(self, *_):
                 pass
 
-        Host.protocol_version = "HTTP/1.1"
-        self.server = _Server(("127.0.0.1", 0), Host)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.server = _Server((address, port), Handler)
         self.port = self.server.server_address[1]
+
+    def __enter__(self):
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         return self
 
     def __exit__(self, *_):
         self.server.shutdown()
         self.server.server_close()
 
-    def try_with(self, *options, code=FORGOT_THE_EMAIL, agent=()):
-        command = [sys.executable, "-m", "once_or_twice", "agent", *options, "--", sys.executable, "-c", code]
+    @property
+    def as_proxy(self):
         here = f"http://127.0.0.1:{self.port}"
-        environment = {**os.environ, "http_proxy": here, "https_proxy": here, "no_proxy": ""}
-        return subprocess.run([*command, *agent], cwd=ROOT, env=environment, capture_output=True, text=True, timeout=60)
+        return {**os.environ, "http_proxy": here, "https_proxy": here, "no_proxy": ""}
+
+    def try_with(self, *options, way, code=FORGOT_THE_EMAIL, agent=()):
+        """Test this agent from the command line. We are the proxy that it takes to reach the internet."""
+        command = [*way, "agent", *options, "--", sys.executable, "-c", code, *agent]
+        return subprocess.run(command, cwd=ROOT, env=self.as_proxy, capture_output=True, text=True, timeout=60)
 
 
 @skipUnless(can_cut_off(), "this computer can't cut a program off")
 class Allow(TestCase):
+    def in_every_way(self):
+        for name, way in ways_to_cut_off().items():
+            with self.subTest(name), Host() as outside:
+                yield way, outside
+
     def test_a_forgotten_email_is_refused_and_listed(self):
-        with Outside() as outside:
-            done = outside.try_with("--allow", "model.example.com")
-        self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("could reach the fake desk and model.example.com. It also asked for these", done.stdout)
-        self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
-        self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
+        for way, outside in self.in_every_way():
+            done = outside.try_with("--allow", "model.example.com", way=way)
+            self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
+            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+            self.assertIn("could reach the fake desk and model.example.com. It also asked for these", done.stdout)
+            self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
+            self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
 
     def test_everything_it_needs(self):
-        with Outside() as outside:
-            local = str(outside.port)
-            hosts = ("model.example.com", "model.example.com:8080", "mail.example.com:80", f"localhost:{local}")
-            done = outside.try_with(*[part for host in hosts for part in ("--allow", host)], agent=[local])
-        self.assertIn("and nothing else on the network", done.stdout, done.stderr)
-        self.assertEqual(done.returncode, 0)
-        self.assertIn("/think", outside.reached, "the one on this computer")
+        for way, outside in self.in_every_way():
+            with Host() as model:
+                hosts = (
+                    "model.example.com",
+                    "model.example.com:8080",
+                    "mail.example.com:80",
+                    f"localhost:{model.port}",
+                )
+                options = [part for host in hosts for part in ("--allow", host)]
+                done = outside.try_with(*options, way=way, agent=[str(model.port)])
+            self.assertIn("and nothing else on the network", done.stdout, done.stderr)
+            self.assertEqual((done.returncode, model.reached), (0, {"/think"}))
+
+    def test_the_same_port_on_another_computer(self):
+        """Linux can't always tell them apart. So this is about the one that nobody named."""
+        elsewhere = another_address()
+        if not elsewhere:
+            self.skipTest("this computer has only one address")
+        for way, outside in self.in_every_way():
+            with Host() as stand_in, Host(elsewhere, stand_in.port) as real:
+                this_one = ("--allow", f"localhost:{stand_in.port}")
+                agent = [elsewhere, str(stand_in.port)]
+                done = outside.try_with(*this_one, way=way, code=FORGOT_ONE_PLACE, agent=agent)
+            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+            self.assertEqual((stand_in.reached, real.reached), ({"/think"}, set()))
 
     def test_a_library_that_ignores_the_proxy(self):
         """Its model was named, but it never got there. So nobody may think that this is how it behaves."""
-        with Outside() as outside:
-            done = outside.try_with("--allow", "model.example.com", code=IGNORES_THE_PROXY)
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
-        self.assertEqual((done.returncode, outside.reached), (1, set()))
+        for way, outside in self.in_every_way():
+            done = outside.try_with("--allow", "model.example.com", way=way, code=IGNORES_THE_PROXY)
+            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+            self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
+            self.assertEqual((done.returncode, outside.reached), (1, set()))
 
     def test_a_model_that_is_not_running(self):
-        with Outside() as outside:
-            nobody_here = outside.port
-        done = outside.try_with("--allow", f"localhost:{nobody_here}")
-        self.assertIn(f"Nothing answers at localhost:{nobody_here}, so we haven't started your agent", done.stderr)
+        for way, outside in self.in_every_way():
+            with Host() as model:
+                pass
+            done = outside.try_with("--allow", f"localhost:{model.port}", way=way)
+            self.assertIn(f"Nothing answers at localhost:{model.port}, so we haven't started your agent", done.stderr)
 
     def test_without_its_model_it_says_which_one(self):
-        with Outside() as outside:
-            done = outside.try_with()
+        for way, outside in self.in_every_way():
+            done = outside.try_with(way=way)
+            self.assertEqual(outside.reached, set())
+            self.assertIn("It also asked for these, and was refused:\n    model.example.com (1 time)", done.stderr)
+
+
+def another_address():
+    """Of this computer. To programs, it's like another computer."""
+    if sys.platform == "linux":
+        return "127.0.0.3"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as nothing_is_sent, suppress(OSError):
+        nothing_is_sent.connect(("192.0.2.1", 9))
+        return nothing_is_sent.getsockname()[0]
+
+
+class Visitors(TestCase):
+    """What the doorman does with requests that need care. A real agent's library may send them."""
+
+    def visit(self, outside, *questions):
+        """Ask these on one line. Returns the answers to the first, and to all others together."""
+        with mock.patch.dict(os.environ, outside.as_proxy):
+            doorman = Doorman(["model.example.com"])
+        with socket.create_connection(("127.0.0.1", doorman.open_doors(alone=False)), 20) as line:
+            line.settimeout(20)
+            answers = []
+            for question in questions:
+                line.sendall(question.encode())
+                if question == questions[-1]:
+                    line.shutdown(socket.SHUT_WR)
+                answers.append(self.listen(line, everything=question == questions[-1]))
+        refused, _ = doorman.ask()
+        doorman.line.close()
+        doorman.process.wait(20)
+        return answers, refused
+
+    def listen(self, line, everything):
+        said = b""
+        while everything or not said.endswith(b"book it"):
+            more = line.recv(1000)
+            if not more:
+                break
+            said += more
+        return said.decode()
+
+    def test_each_question_comes_back_to_the_door(self):
+        """The next one on the same line may be for another host. Some proxies would answer that one too."""
+        allowed, not_allowed = (
+            f"GET http://{host}.example.com/ HTTP/1.1\r\nHost: {host}.example.com\r\n\r\n" for host in ("model", "mail")
+        )
+        with Host(hangs_up=False) as outside:
+            (first, second), _ = self.visit(outside, allowed, not_allowed)
+        self.assertIn("\r\nConnection: close\r\n", first)
+        self.assertEqual((second, outside.reached), ("", {"http://model.example.com/"}))
+
+    def test_nothing_secret_goes_out_unencrypted(self):
+        """Some clients send a proxy the whole https request, with your key, instead of asking for a tunnel."""
+        question = "GET https://model.example.com/ HTTP/1.1\r\nAuthorization: Bearer secret\r\n\r\n"
+        with Host() as outside:
+            (answer,), refused = self.visit(outside, question)
+        self.assertIn("400 Bad Request", answer)
         self.assertEqual(outside.reached, set())
-        self.assertIn("It also asked for these, and was refused:\n    model.example.com (1 time)", done.stderr)
+        self.assertEqual(refused, {"model.example.com, in a way that would have sent everything unencrypted": 1})
+
+    def test_something_else(self):
+        with Host() as outside:
+            (answer,), refused = self.visit(outside, "GET / HTTP/1.1\r\nHost: model.example.com\r\n\r\n")
+        self.assertIn("400 Bad Request", answer)
+        self.assertEqual((refused, outside.reached), ({"something that isn't a web address": 1}, set()))
 
 
 class Words(TestCase):
     def test_which_hosts_can_be_named(self):
         self.assertEqual(split("API.Example.com."), ("api.example.com", 0))
-        self.assertEqual(split("localhost:11434"), ("localhost", 11434))
+        for name in ("localhost", "127.0.0.1", "[::1]"):
+            self.assertEqual(split(f"{name}:11434"), ("localhost", 11434))
         for wrong in (
             "https://api.example.com",
             "*.example.com",
@@ -145,9 +258,15 @@ class Words(TestCase):
             "me@example.com",
             "a.example:https",
             "[::1]:80",
+            "a.example,b.example",
         ):
             with self.assertRaisesRegex(SystemExit, "name one host"):
                 cli.main(["agent", "--allow", wrong, "--", sys.executable])
+
+    def test_your_own_proxy_would_open_everything(self):
+        with mock.patch.dict(os.environ, https_proxy="http://me:secret@127.0.0.1:3128"):
+            with self.assertRaisesRegex(SystemExit, "your own web proxy"):
+                cli.main(["agent", "--allow", "localhost:3128", "--", sys.executable])
 
     def test_opening_everything_stands_alone(self):
         for more in (["--repeat", "2"], ["--allow", "api.example.com"]):
@@ -167,11 +286,3 @@ class Words(TestCase):
         self.assertEqual(doorman.ask(), ({}, []))
         doorman.line.close()
         self.assertEqual(doorman.process.wait(20), 0)
-
-    def test_your_own_proxy_is_not_passed_on(self):
-        with mock.patch.dict(os.environ, HTTPS_PROXY="http://yours.example.com"):
-            doorman = Doorman([])
-            port, *_ = doorman.open_doors(alone=False)
-            self.assertEqual(doorman.environment["HTTPS_PROXY"], f"http://127.0.0.1:{port}")
-            doorman.line.close()
-            doorman.process.wait(20)

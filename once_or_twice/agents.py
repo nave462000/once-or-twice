@@ -143,10 +143,10 @@ def check_command(
 
     Without `cut_off`, the agent can reach everything that you can.
     """
-    report = Report()
+    report, host = Report(), cut_off.desk if cut_off else "127.0.0.1"
     for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
-        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
+        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk, host=host) as url:
             environment = _environment(desk, case, requests, url, folder, guard)
             to_run = cut_off.start(command, int(url.rpartition(":")[2])) if cut_off else command
             environment |= cut_off.environment if cut_off else {}

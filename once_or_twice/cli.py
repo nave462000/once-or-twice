@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
+import sys
 
 from . import results
 from .guards import names
@@ -13,6 +15,8 @@ from .services import all_services
 
 OPEN = """Your agent could reach the whole internet, so something real may have happened. That's why this is no
 clean score. The README explains --allow, which is safer."""
+
+AS_ROOT = "You're running this as root, so your agent can still send mail and schedule jobs on this computer."
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -95,7 +99,7 @@ def _demo(_) -> int:
 def _agent(options) -> int:
     from .agents import check_command
     from .cut_off import CutOff
-    from .doorman import HERE, split
+    from .doorman import HERE, opened_by, split, your_proxies
 
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
@@ -107,10 +111,15 @@ def _agent(options) -> int:
             host, port = split(address)
         except ValueError:
             host, port = "", 0
-        if not host or set("/*@[ ") & set(address) or (host in HERE and not port):
+        if not host or set("/*@[, ") & set(address) or (host == HERE and not port):
             raise SystemExit(f"--allow {address}: name one host, such as api.openai.com, or localhost:11434.")
+        yours = [split(proxy.netloc, 80) for proxy in your_proxies().values()]
+        if set(yours) & set(opened_by(address)):
+            raise SystemExit(f"--allow {address}: that is your own web proxy, so it would open everything.")
     if options.network and (options.allow or options.repeat > 1):
         raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")
+    if not options.network and hasattr(os, "geteuid") and os.geteuid() == 0:
+        print(AS_ROOT, file=sys.stderr)
     cut_off = None if options.network else CutOff(options.allow)
     report = check_command(
         command, options.service, options.guard, not options.ignore_keys, options.repeat, cut_off=cut_off

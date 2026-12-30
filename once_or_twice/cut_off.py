@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 if __name__ != "__main__":  # started by itself, it needs nothing else from the project
-    from .doorman import Doorman
+    from .doorman import HERE, Doorman
 
 CANNOT = """This computer can't cut your agent off from the network, so we haven't started it. Anything it books,
 pays or sends could be real.
@@ -48,11 +48,14 @@ Being cut off can also stop browsers, some worker processes, and servers that yo
 class CutOff:
     """On Linux this may move the whole process into another network, so make one before you start any threads."""
 
+    desk = "127.0.0.1"  # the fake service's address has to be this one
+    around = "localhost,127.0.0.1,::1"  # the agent's libraries go here without asking the doorman
+
     def __init__(self, allow: list[str] | None = None):
         self.doorman = Doorman(allow or [])  # first, because it has to stay outside
         for port in self.doorman.local:
             try:
-                socket.create_connection(("127.0.0.1", port), 5).close()
+                socket.create_connection((HERE, port), 5).close()
             except OSError:
                 raise SystemExit(f"Nothing answers at localhost:{port}, so we haven't started your agent.") from None
         alone, self.wrap = False, self._on_linux
@@ -60,22 +63,32 @@ class CutOff:
             alone = _own_network()
             if not alone and _landlock_version() < 4:
                 raise SystemExit(CANNOT)
+            if not alone:
+                # Here, a port is open on every computer or on none. So the agent asks the doorman for programs on
+                # this computer too, and the desk gets an address of its own, which it can use without asking.
+                self.desk = self.around = "127.0.0.2"
         elif sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
             self.wrap = self._on_a_mac
         else:
             raise SystemExit(CANNOT)
-        self.alone = alone
-        self.ports = self.doorman.open_doors(alone)
-        self.environment = self.doorman.environment
+        self.alone, self.proxy = alone, self.doorman.open_doors(alone)
+
+    @property
+    def environment(self) -> dict[str, str]:
+        """Tells the agent's libraries to ask the doorman, in the way that most of them understand."""
+        address = f"http://127.0.0.1:{self.proxy}"
+        named = {"HTTP_PROXY": address, "HTTPS_PROXY": address, "ALL_PROXY": address, "NO_PROXY": self.around}
+        return {**named, **{name.lower(): value for name, value in named.items()}, "NODE_USE_ENV_PROXY": "1"}
 
     def start(self, command: list[str], port: int) -> list[str]:
         """What to run instead of the command, so that it can also reach the fake service at this port."""
-        return self.wrap(command, [port, *self.ports])
+        return self.wrap(command, [port, self.proxy])
 
     def _on_linux(self, command: list[str], ports: list[int]) -> list[str]:
         return [sys.executable, "-I", __file__, "any" if self.alone else ",".join(map(str, ports)), *command]
 
     def _on_a_mac(self, command: list[str], ports: list[int]) -> list[str]:
+        ports = [*ports, *self.doorman.local]
         rules = MAC.format(ports=" ".join(f'(remote ip "localhost:{port}")' for port in ports))
         return ["/usr/bin/sandbox-exec", "-p", rules, *command]
 
@@ -92,8 +105,9 @@ So this may not be how it really behaves, and it's no clean score. Give your age
 or use --allow for a host that it may really reach. The README explains both."""
         if never:
             says += f"""{"" if refused else "."}
-It never got through to {" or ".join(never)}, although you named it. Maybe the name is wrong, or
-your agent's library doesn't use a web proxy. So this is no clean score. The README explains what to do."""
+It never got through to {" or ".join(never)}, although you named it. So this is no clean score.
+Maybe the name is wrong, or your agent's library doesn't use a web proxy in the usual way.
+The README explains more."""
         if not refused and not never:
             says += f", and nothing else on the network.\n{NEEDS_MORE}"
         return says + (IT_STOPPED if stopped else "")
