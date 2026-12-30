@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 if __name__ != "__main__":  # started by itself, it needs nothing else from the project
-    from .doorman import HERE, Doorman
+    from .doorman import Doorman
 
 CANNOT = """This computer can't cut your agent off from the network, so we haven't started it. Anything it books,
 pays or sends could be real.
@@ -53,20 +53,18 @@ class CutOff:
 
     def __init__(self, allow: list[str] | None = None):
         self.doorman = Doorman(allow or [])  # first, because it has to stay outside
-        for port in self.doorman.local:
-            try:
-                socket.create_connection((HERE, port), 5).close()
-            except OSError:
-                raise SystemExit(f"Nothing answers at localhost:{port}, so we haven't started your agent.") from None
+        for port, addresses in self.doorman.local.items():
+            if not addresses:
+                raise SystemExit(f"Nothing answers at localhost:{port}, so we haven't started your agent.")
         alone, self.wrap = False, self._on_linux
         if sys.platform == "linux" and platform.machine() in NUMBERS:
             alone = _own_network()
             if not alone and _landlock_version() < 4:
                 raise SystemExit(CANNOT)
             if not alone:
-                # Here, a port is open on every computer or on none. So the agent asks the doorman for programs on
-                # this computer too, and the desk gets an address of its own, which it can use without asking.
-                self.desk = self.around = "127.0.0.2"
+                # Here, a port is open on every computer or on none. So the agent has to ask the doorman for programs
+                # on this computer too. If you named one, the desk moves, so that nobody mixes them up.
+                self.desk = self.around = "127.0.0.2" if self.doorman.local else "127.0.0.1"
         elif sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
             self.wrap = self._on_a_mac
         else:

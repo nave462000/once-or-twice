@@ -99,7 +99,7 @@ def _demo(_) -> int:
 def _agent(options) -> int:
     from .agents import check_command
     from .cut_off import CutOff
-    from .doorman import HERE, opened_by, split, your_proxies
+    from .doorman import HERE, known_as, opened_by, split, your_proxies
 
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
@@ -111,10 +111,10 @@ def _agent(options) -> int:
             host, port = split(address)
         except ValueError:
             host, port = "", 0
-        if not host or set("/*@[, ") & set(address) or (host == HERE and not port):
+        if not host or set("/*@[, ") & set(address) or (known_as(host) == HERE and not port):
             raise SystemExit(f"--allow {address}: name one host, such as api.openai.com, or localhost:11434.")
         yours = [split(proxy.netloc, 80) for proxy in your_proxies().values()]
-        if set(yours) & set(opened_by(address)):
+        if {(known_as(host), port) for host, port in yours} & set(opened_by(address)):
             raise SystemExit(f"--allow {address}: that is your own web proxy, so it would open everything.")
     if options.network and (options.allow or options.repeat > 1):
         raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")

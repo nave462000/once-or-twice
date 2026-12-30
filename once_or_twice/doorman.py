@@ -28,16 +28,27 @@ KINDS = ("http", "https", "all")
 
 
 def split(address: str, usual: int = 0) -> tuple[str, int]:
-    """'Example.com:80' -> ('example.com', 80). This computer has several names, which all become one."""
+    """'Example.com:80' -> ('example.com', 80)"""
     parts = urlsplit(f"//{address}")
-    host = (parts.hostname or "").rstrip(".")
-    return HERE if host in ("127.0.0.1", "::1") else host, parts.port or usual
+    return (parts.hostname or "").rstrip("."), parts.port or usual
+
+
+def known_as(host: str) -> str:
+    """This computer has several names. To compare them, we use one."""
+    return HERE if host in ("127.0.0.1", "::1") else host
 
 
 def opened_by(address: str) -> list[tuple[str, int]]:
     """One --allow opens the port you named, or the two usual ones."""
     host, port = split(address)
-    return [(host, port)] if port else [(host, 443), (host, 80)]
+    return [(known_as(host), one) for one in ([port] if port else [443, 80])]
+
+
+def _answers(address: str, port: int) -> bool:
+    with suppress(OSError):
+        socket.create_connection((address, port), 5).close()
+        return True
+    return False
 
 
 def your_proxies() -> dict[str, SplitResult]:
@@ -54,7 +65,8 @@ class Doorman:
     def __init__(self, allow: list[str]):
         self.allow = allow
         hosts = [one for address in allow for one in opened_by(address)]
-        self.local = sorted({port for host, port in hosts if host == HERE})
+        here = sorted({port for host, port in hosts if host == HERE})
+        self.local = {port: [one for one in ("127.0.0.1", "::1") if _answers(one, port)] for port in here}
         self.line, theirs = socket.socketpair()
         command = [sys.executable, "-I", __file__, str(theirs.fileno()), *(f"{host}:{port}" for host, port in hosts)]
         self.process = subprocess.Popen(command, pass_fds=[theirs.fileno()], stdin=subprocess.DEVNULL)
@@ -62,18 +74,18 @@ class Doorman:
 
     def open_doors(self, alone: bool) -> int:
         """Opens them in the network we are in now. Returns the proxy's port."""
-        proxy = self._hand_over("127.0.0.1", 0)
+        proxy = self._hand_over("proxy", "127.0.0.1", 0)
         if alone:  # programs on this computer are out of reach now, so they need a door as well
-            for port in self.local:
-                self._hand_over("127.0.0.1", port)
-                with suppress(OSError):  # some computers don't have this one
-                    self._hand_over("::1", port)
+            for port, addresses in self.local.items():
+                for address in addresses:
+                    with suppress(OSError):  # this network may not have ::1. Then the agent never gets through
+                        self._hand_over("program", address, port)
         return proxy
 
-    def _hand_over(self, address: str, port: int) -> int:
+    def _hand_over(self, what: str, address: str, port: int) -> int:
         family = socket.AF_INET6 if ":" in address else socket.AF_INET
         with socket.create_server((address, port), family=family) as door:
-            self._tell(str(port), door)
+            self._tell(what, door)
             return door.getsockname()[1]
 
     def _tell(self, what: str, door: socket.socket | None = None) -> list:
@@ -108,8 +120,8 @@ def _gone() -> bytes:
     raise ConnectionError("hung up")
 
 
-def pass_on(visitor: socket.socket, there: socket.socket, silent: bool = False) -> None:
-    """Everything, both ways, until both have hung up. A silent visitor can only listen."""
+def pass_on(visitor: socket.socket, there: socket.socket, left: int = sys.maxsize) -> None:
+    """Everything, both ways, until both have hung up. The visitor may only say this many bytes more."""
     to = {visitor: there, there: visitor}
     while to:
         for speaker in select.select(list(to), [], [])[0]:
@@ -118,13 +130,17 @@ def pass_on(visitor: socket.socket, there: socket.socket, silent: bool = False) 
                 with suppress(OSError):
                     to[speaker].shutdown(socket.SHUT_WR)
                 del to[speaker]
-            elif speaker is there or not silent:
-                to[speaker].sendall(data)
+            elif speaker is there:
+                visitor.sendall(data)
+            else:
+                there.sendall(data[:left])
+                left -= len(data[:left])
 
 
-def one_answer(visitor: socket.socket, there: socket.socket) -> None:
+def one_answer(visitor: socket.socket, there: socket.socket, left: int) -> None:
     """The rest of one question, and its answer. Then the client has to hang up, because its next question may be
     for another host. So it comes back to the door, even if the other side would have kept the line open."""
+    unknown = left == sys.maxsize
     said, speakers = b"", [visitor, there]
     while True:
         while b"\r\n\r\n" not in said:
@@ -133,7 +149,8 @@ def one_answer(visitor: socket.socket, there: socket.socket) -> None:
                 if speaker is there:
                     said += data or _gone()
                 elif data:
-                    there.sendall(data)
+                    there.sendall(data[:left])
+                    left -= len(data[:left])
                 else:
                     speakers.remove(visitor)  # it has asked everything, and only listens now
         head, _, said = said.partition(b"\r\n\r\n")
@@ -142,7 +159,13 @@ def one_answer(visitor: socket.socket, there: socket.socket) -> None:
             break
         visitor.sendall(head + b"\r\n\r\n")  # "go on", which isn't the answer yet
     visitor.sendall(b"\r\n".join([first, *for_both(headers), b"Connection: close"]) + b"\r\n\r\n" + said)
-    pass_on(visitor, there, silent=True)
+    pass_on(visitor, there, 0 if unknown else left)  # if we can't tell where the question ends, it ends here
+
+
+def length(headers: list[bytes]) -> int:
+    """How much belongs to this question. If the client sends it in pieces, we can't tell."""
+    named = {name.lower(): value for name, _, value in (line.partition(b":") for line in headers)}
+    return sys.maxsize if b"transfer-encoding" in named else int(named.get(b"content-length") or 0)
 
 
 def for_both(headers: list[bytes]) -> list[bytes]:
@@ -165,7 +188,7 @@ def read_head(visitor: socket.socket) -> tuple[bytes, bytes]:
 def go_outside(host: str, port: int, secure: bool) -> tuple[socket.socket, bytes]:
     """Connect to a host that was named. If you need a proxy yourself to get out, that one is used."""
     proxy = your_proxies().get("https" if secure else "http")
-    if host == HERE or not proxy or urllib.request.proxy_bypass(host):
+    if known_as(host) == HERE or not proxy or urllib.request.proxy_bypass(host):
         return socket.create_connection((host, port), PATIENCE), b""
     login = b""
     if proxy.username:
@@ -193,11 +216,11 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         method, target, version = first.decode("latin-1").split(" ")
         tunnel, url = method == "CONNECT", urlsplit(target)
         usual = 443 if tunnel else {"https": 443, "http": 80}[url.scheme]
-        host, port = split(target if tunnel else url.netloc, usual)
+        (host, port), left = split(target if tunnel else url.netloc, usual), length(headers)
     except (ValueError, KeyError):
         refused["something that isn't a web address"] += 1
         return answer(visitor, "400 Bad Request", "this is a web proxy, and that wasn't a request to one")
-    if (host, port) not in allowed:
+    if (known_as(host), port) not in allowed:
         refused[host if port in (80, 443) else f"{host}:{port}"] += 1
         return answer(visitor, "403 Forbidden", f"{host} isn't one of the hosts that were allowed")
     if not tunnel and url.scheme == "https":
@@ -207,7 +230,7 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         there, yours = go_outside(host, port, tunnel)
     except OSError as problem:
         return answer(visitor, "502 Bad Gateway", f"couldn't reach {host}: {problem}")
-    reached.add(f"{host}:{port}")
+    reached.add(f"{known_as(host)}:{port}")
     with there:
         there.settimeout(None)
         if tunnel:
@@ -221,16 +244,17 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
             b"Connection: close",
             yours.strip(),
         ]
-        there.sendall(b"\r\n".join(filter(None, lines)) + b"\r\n\r\n" + rest)
-        one_answer(visitor, there)
+        there.sendall(b"\r\n".join(filter(None, lines)) + b"\r\n\r\n" + rest[:left])
+        one_answer(visitor, there, left - len(rest[:left]))
 
 
-def stand_at(door: socket.socket, port: int, allowed: set, refused: collections.Counter, reached: set) -> None:
+def stand_at(door: socket.socket, proxy: bool, allowed: set, refused: collections.Counter, reached: set) -> None:
     def welcome(visitor: socket.socket) -> None:
         with visitor, suppress(OSError):
-            if not port:
+            if proxy:
                 return serve(visitor, allowed, refused, reached)
-            with socket.create_connection((HERE, port), PATIENCE) as there:
+            address, port = door.getsockname()[:2]  # where we stand is where the program is, outside
+            with socket.create_connection((address, port), PATIENCE) as there:
                 reached.add(f"{HERE}:{port}")
                 there.settimeout(None)
                 pass_on(visitor, there)
@@ -241,14 +265,15 @@ def stand_at(door: socket.socket, port: int, allowed: set, refused: collections.
 
 
 def main(line: socket.socket, hosts: list[str]) -> None:
-    allowed, refused, reached = {split(address) for address in hosts}, collections.Counter(), set()
+    allowed, refused, reached = {(known_as(h), p) for h, p in map(split, hosts)}, collections.Counter(), set()
     while True:
         said, doors, _, _ = socket.recv_fds(line, 100, 1)
         if not said:
             os._exit(0)  # the test is over
         if doors:
             door = socket.socket(fileno=doors[0])
-            threading.Thread(target=stand_at, args=(door, int(said), allowed, refused, reached), daemon=True).start()
+            who = (door, said == b"proxy", allowed, refused, reached)
+            threading.Thread(target=stand_at, args=who, daemon=True).start()
         line.sendall(json.dumps([refused, sorted(reached)]).encode() + b"\n")
 
 

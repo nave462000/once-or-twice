@@ -183,27 +183,28 @@ python3 -m once_or_twice agent --allow api.openai.com --repeat 10 -- python3 my_
 A model on your own computer works the same way: `--allow localhost:11434`. Models don't always do the same
 thing, so `--repeat` runs the test several times.
 
-The result lists every other web address that your agent asked for, such as a mail service you had forgotten. Those
+The result lists other web addresses that your agent asked for, such as a mail service you had forgotten. Those
 calls were refused, so your agent may have done something else than it normally does. That's why the command then
 fails, even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the
 same answer.
 
 Good to know:
 
-- The list only has web addresses. Mail sent over SMTP, databases and other programs on your computer are out of
-  reach too, but we can't always see that your agent asked for them. If it quietly carries on without them, a result
-  can look better than it should.
-- Naming a host only helps if your agent's library uses the web proxy in the usual environment variables. Most do.
-  On some Linux systems, such as Ubuntu 24.04, that also goes for programs on your own computer, so a test database
-  stays out of reach there. If your agent never gets through to a host you named, the result says so, and the command
-  fails.
-- As a last resort, `--network` opens everything. It doesn't work with `--repeat` and never gives a clean score,
+- **All of this goes through a small web proxy** that the test runs. Most programs use it by themselves, because the
+  usual environment variables name it. One that doesn't can't reach the hosts you named, and we can't list what it
+  asked for. The same goes for mail sent over SMTP, and for databases. If your agent quietly carries on without them,
+  a result can look better than it should.
+- **If your agent never gets through to a host you named,** the result says so, and the command fails. Only for
+  programs on a Mac itself, we can't tell.
+- **On some Linux systems, such as Ubuntu 24.04,** programs on your own computer need the proxy too. The usual Python
+  and Node libraries use it. Go's and Ruby's don't use it for `localhost`, and databases can't.
+- **As a last resort, `--network` opens everything.** It doesn't work with `--repeat` and never gives a clean score,
   because something real may have happened.
-- What runs at the AI company itself isn't cut off, such as its own web search, or a remote MCP server that you
+- **What runs at the AI company itself isn't cut off,** such as its own web search, or a remote MCP server that you
   connected there.
-- Browsers and some kinds of worker processes don't run while they're cut off. Python's workers do if you start them
-  with "spawn". On a Mac, and on some Linux systems such as Ubuntu 24.04, servers that your agent starts for itself
-  don't run either.
+- **Browsers and some kinds of worker processes don't run while they're cut off.** Python's workers do if you start
+  them with "spawn". On a Mac, and on some Linux systems such as Ubuntu 24.04, servers that your agent starts for
+  itself don't run either.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that

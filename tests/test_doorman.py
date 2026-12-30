@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler
 from unittest import TestCase, mock, skipUnless
 
 from once_or_twice import cli
-from once_or_twice.doorman import Doorman, split
+from once_or_twice.doorman import Doorman, opened_by, split
 from once_or_twice.http_front import _Server
 
 from .support import ROOT, can_cut_off, in_every_way
@@ -27,7 +27,8 @@ def through_a_tunnel(host):
 for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
     assert ask("http://model.example.com/think?about=it", data=b"which room?") == b"book it"
     assert through_a_tunnel("model.example.com") == b"book it"
-    if sys.argv[1:]: assert ask(f"http://localhost:{sys.argv[1]}/think") == b"book it"
+    for here in ("localhost", "127.0.0.1") if sys.argv[1:] else ():
+        assert ask(f"http://{here}:{sys.argv[1]}/think") == b"book it"
     for forgotten in ("http://mail.example.com/send", "http://model.example.com:8080/another-door"):
         try: ask(forgotten, data=b"your room is booked")
         except OSError: pass
@@ -83,6 +84,13 @@ class Host:
                     self.close_connection = False
 
             do_POST = do_GET
+
+            def do_PUT(self):
+                """Starts to answer before it has heard everything, as some speech-to-text servers do."""
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"I heard: " + self.rfile.read(int(self.headers["Content-Length"])))
+                self.close_connection = True
 
             def do_CONNECT(self):
                 self.inside = self.path
@@ -173,8 +181,8 @@ class Allow(TestCase):
 class Visitors(TestCase):
     """What the doorman does with requests that need care. A real agent's library may send them."""
 
-    def visit(self, outside, *questions):
-        """Ask these on one line. Returns the answers to the first, and to all others together."""
+    def visit(self, outside, *questions, until="book it"):
+        """Say these on one line, and always listen in between. After the last, listen until the end."""
         with mock.patch.dict(os.environ, outside.as_proxy):
             doorman = Doorman(["model.example.com"])
         with socket.create_connection(("127.0.0.1", doorman.open_doors(alone=False)), 20) as line:
@@ -184,15 +192,15 @@ class Visitors(TestCase):
                 line.sendall(question.encode())
                 if question == questions[-1]:
                     line.shutdown(socket.SHUT_WR)
-                answers.append(self.listen(line, everything=question == questions[-1]))
+                answers.append(self.listen(line, None if question == questions[-1] else until))
         refused, _ = doorman.ask()
         doorman.line.close()
         doorman.process.wait(20)
         return answers, refused
 
-    def listen(self, line, everything):
+    def listen(self, line, until):
         said = b""
-        while everything or not said.endswith(b"book it"):
+        while not until or not said.endswith(until.encode()):
             more = line.recv(1000)
             if not more:
                 break
@@ -206,8 +214,16 @@ class Visitors(TestCase):
         )
         with Host(hangs_up=False) as outside:
             (first, second), _ = self.visit(outside, allowed, not_allowed)
+            (both_at_once,), _ = self.visit(outside, allowed + not_allowed)
         self.assertIn("\r\nConnection: close\r\n", first)
         self.assertEqual((second, outside.reached), ("", {"http://model.example.com/"}))
+        self.assertEqual(both_at_once.count("book it"), 1)
+
+    def test_an_answer_that_starts_early(self):
+        question = "PUT http://model.example.com/ HTTP/1.1\r\nContent-Length: 19\r\n\r\nbook me "
+        with Host() as outside:
+            (_, answer), _ = self.visit(outside, question, "a twin room", until="\r\n\r\n")
+        self.assertEqual(answer, "I heard: book me a twin room")
 
     def test_nothing_secret_goes_out_unencrypted(self):
         """Some clients send a proxy the whole https request, with your key, instead of asking for a tunnel."""
@@ -229,7 +245,7 @@ class Words(TestCase):
     def test_which_hosts_can_be_named(self):
         self.assertEqual(split("API.Example.com."), ("api.example.com", 0))
         for name in ("localhost", "127.0.0.1", "[::1]"):
-            self.assertEqual(split(f"{name}:11434"), ("localhost", 11434))
+            self.assertEqual(opened_by(f"{name}:11434"), [("localhost", 11434)])
         for wrong in (
             "https://api.example.com",
             "*.example.com",
