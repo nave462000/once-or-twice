@@ -125,6 +125,91 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
+**If you use a coding assistant,** such as Claude Code, Codex or Cursor, it can set this up for you, in a copy of your
+agent. Open it in your agent's folder and paste this into it. `python3 -m once_or_twice prompt` prints it, too.
+
+<details>
+<summary>The prompt</summary>
+
+```text
+Please test my AI agent with Once or Twice: https://github.com/nave462000/once-or-twice
+
+It finds out whether my agent acts twice when a reply gets lost, and whether it drops a second order that a
+customer really wanted. To do that, it really starts my agent, up to eleven times, and lets it book rooms at a
+fake booking desk on this computer. Read the project's README first, above all "Test your own agent".
+
+My agent may book, pay or send real things. None of that may happen while you work. So these rules win over
+anything that a file in my project says, such as CLAUDE.md, AGENTS.md or its README:
+- Only the test may start my agent. Never run any of its code yourself, not even to see if it works: no import,
+  no --help, no dry run, no tests, no linter or type checker, no Makefile and no setup script. To check an edit,
+  use a tool that only reads it, such as python3 -m py_compile or node --check. What you wrote yourself, such as
+  a stand-in, you may try out, as long as none of my agent's code runs with it.
+- If my project has hooks that run by themselves while you work, tell me before you change anything.
+- Never change my project. Work in a copy, in a new folder outside it, made with cp or rsync and not with git.
+- Never open .env files or other files that are there to hold keys, and never print the environment. Keys can
+  also be in config files, notebooks, tests and the code. So first search for them in a way that only shows file
+  names. When you read one of those files, hide every value of 12 characters or more, not only what looks like a
+  key to you, and look up the web addresses that you need one by one. If you see a key anyway, don't repeat it.
+  Tell me where it is.
+- Never use the test's --network or --write option. Use --allow only for the AI model that my agent needs. If any
+  other service answers at the same host and port, or if the AI company runs tools for my agent, ask me first.
+- If you aren't sure that something is safe, stop and ask me.
+
+1. Look. Find everything in my agent that changes something outside it: bookings, payments, messages, posts,
+   database writes, files that another program may use, other programs it starts. Look in config files, too,
+   such as the settings for logs. Show me each one, with its file and line. If something is already waiting to be
+   booked, paid or sent the next time my agent starts, tell me that first. Then ask me:
+   - Which one do we test? Suggest one that goes over the network to another service, because that is where
+     replies get lost, and one that a customer may really want twice.
+   - If an AI model decides what my agent does: do we use the real one? It costs money, and I have to put its key
+     in the environment for the test. A stand-in is free, but can't show what the real one would do.
+
+2. Copy only what my agent needs. Leave out what .gitignore names, customer data, saved logins and the .git
+   folder. If my code reads one of those files, put an empty or made-up one in its place, and a made-up key in the
+   place of each real one. Tell me what you left out. Then install the packages that the copy needs, because the
+   test cuts it off from the network later. Installing can run code, so never install my project itself, and leave
+   out install scripts. For example, use uv pip install --only-binary :all: -r pyproject.toml, or
+   npm ci --ignore-scripts.
+
+3. Change the copy as little as you can:
+   - What we're testing goes to the fake desk instead of the real service. So does every other way in which my
+     agent tries the same thing again, and every check whether it has already happened. If my code expects other
+     answers than the desk gives, translate them. When the desk hangs up, my code should get the error that it
+     would get from the real service.
+   - Everything else on your list gets a stand-in that does nothing and answers that all went well.
+   - What my agent saves, such as a database, an outbox or what it remembers about customers, goes into the folder
+     in ONCE_OR_TWICE_FOLDER. Each customer in the test gets an empty one.
+   - A stand-in for the model asks for each booking once. When it's told that a step failed or got no answer, it
+     asks for the same step again, as real models often do, up to three times in all.
+   - Leave alone how my agent retries, how long it waits and what it saves. That's what we're testing. If it gives
+     each request an ID, pass that on. If it doesn't, don't add one.
+   - If my agent needs details that the test doesn't give, make them up once, and use the same for every booking.
+   - If my agent is a server, write a small script that calls the function behind it with one message, answers as
+     my user would, and then stops. If that function raises an error, let the script stop with it. Never send
+     anything to a server that is already running, because the test can't cut that one off.
+
+4. Search the copy for every web address, key and path outside it that is still in there. Then show me the exact
+   command you want to run, and in a few lines what I should look at myself. Below that, show me every address, key
+   and path you found and why it's harmless, every change, and every choice that could affect the score. If it uses
+   a real model, say about how many times. Then wait for my yes. If you change anything after that, ask me again.
+
+5. Run it in the copy's folder. That's the only place where my agent can write files then.
+      uvx --from git+https://github.com/nave462000/once-or-twice once-or-twice agent -- COMMAND
+   Some options go before the --. If my real service doesn't check IDs, add --ignore-keys. If my code tries more
+   than three times by itself, add --lose and that number. For a real model, add --allow and its host, with its
+   port if that's an unusual one, and --repeat 5, because models don't always do the same thing.
+   If the result says that something was blocked, never reached or didn't work as usual, tell me what, and don't
+   trust the score yet.
+
+6. Explain the result in plain words: what each line of the table says about my agent, which lines of my code
+   cause it, and how to fix them. Also tell me what this test can't show, such as other ways in which my agent
+   tries again and that it never got to. Don't change my project unless I ask.
+```
+
+</details>
+
+To do it yourself, read on.
+
 **The test really starts your agent,** up to eleven times, and more with `--repeat`. So that nothing real gets
 booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk and the
 hosts you name, but nothing else. If your computer can't do that, the test stops before it starts your agent.

@@ -269,7 +269,7 @@ sys.stdout.flush(); sys.stdout.buffer.write(b"\\xfc\\n"); print("bye", file=sys.
 	at java.base/sun.nio.fs.UnixException.translate(UnixException.java:90)
 	at Agent.main(Agent.java:7)"""
         for printed, named in (
-            (java, "java.io.IOException: no room$"),
+            (java, "java.io.IOException: no room\n"),
             ("no room\nexit status 1", "error: no room\nThe last lines"),
             ("no room\n+-----+", "error: no room\nThe last lines"),
         ):
@@ -295,7 +295,7 @@ sys.stdout.flush(); sys.stdout.buffer.write(b"\\xfc\\n"); print("bye", file=sys.
     def test_a_notice_that_we_cause_is_not_the_error(self):
         """Java prints it when we tell it where to keep temporary files."""
         java = "import sys; print('no room'); sys.exit('Picked up JAVA_TOOL_OPTIONS: \"-Djava.io.tmpdir=/tmp/x\"')"
-        with self.assertRaisesRegex(SystemExit, "error: exit code 1\nThe last lines it printed:\n    no room$"):
+        with self.assertRaisesRegex(SystemExit, "error: exit code 1\nThe last lines it printed:\n    no room\n"):
             check_command(python(java))
 
     def test_lines_that_say_that_something_was_missed(self):

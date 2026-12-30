@@ -101,6 +101,16 @@ class Readme(TestCase):
         self.assertIn(cli.SHARE, README)
         self.assertTrue((ROOT / ".github/ISSUE_TEMPLATE" / cli.SHARE.partition("template=")[2]).exists())
 
+    def test_the_prompt(self):
+        """It's the same in the README and from the command, and a test that needs it says where it is."""
+        ours = [sys.executable, "-m", "once_or_twice"]
+        prompt = subprocess.run([*ours, "prompt"], cwd=ROOT, capture_output=True, text=True).stdout
+        self.assertIn(f"```text\n{prompt}```", README)
+        if can_cut_off():
+            nobody_rewired_it = [*ours, "agent", "--", sys.executable, "-c", "pass"]
+            done = subprocess.run(nobody_rewired_it, cwd=ROOT, capture_output=True, text=True)
+            self.assertIn("\n    python3 -m once_or_twice prompt\n", done.stderr)
+
     def test_the_table_matches_the_results(self):
         self.assertIn(readme.table(results.published()), README, "run readme.table() again")
 

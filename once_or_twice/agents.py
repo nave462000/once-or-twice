@@ -46,6 +46,10 @@ MISSED = re.compile(
     re.IGNORECASE,
 )
 
+HELP = """Your agent has to be changed before it can book at the fake desk. A coding assistant, such as Claude Code,
+Codex or Cursor, can do that for you, in a copy. This prints a prompt for it:
+    python3 -m once_or_twice prompt"""
+
 TRIAL = Case("Wants one. Nothing goes wrong.", 1)
 
 
@@ -348,7 +352,8 @@ def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None
     where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
     if guard:
         where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
-    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, cut_off=cut_off)
+    said = _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, cut_off=cut_off)
+    return said if guard else f"{said}\n\n{HELP}"
 
 
 def _explain(*lines: str, cut_off: CutOff | None) -> str:

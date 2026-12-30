@@ -84,6 +84,8 @@ def main(arguments: list[str] | None = None) -> int:
     )
     agent.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the command that starts your agent")
 
+    commands.add_parser("prompt", help="print a prompt that lets a coding assistant set this up for your agent")
+
     guard = commands.add_parser("guard", help="test your own guard, or a published one that is installed here")
     guard.add_argument("name", metavar="FILE_OR_NAME", help=f"your guard file, or one of: {', '.join(names())}")
     reproduce = commands.add_parser("reproduce", help="reproduce published results in a locked-down container")
@@ -105,7 +107,14 @@ def main(arguments: list[str] | None = None) -> int:
     if not options.command:
         parser.print_help()
         return 0
-    chosen = {"demo": _demo, "agent": _agent, "guard": _guard, "reproduce": _reproduce, "page": _page}
+    chosen = {
+        "demo": _demo,
+        "agent": _agent,
+        "prompt": _prompt,
+        "guard": _guard,
+        "reproduce": _reproduce,
+        "page": _page,
+    }
     return chosen[options.command](options)
 
 
@@ -164,6 +173,11 @@ def _agent(options) -> int:
     if sys.stdout.isatty() and "CI" not in os.environ:  # for a person. We only show the link, and never send anything
         print(f"\nShare your result, if you like:  {SHARE}")
     return 0 if report.all_right else 1
+
+
+def _prompt(_) -> int:
+    print(Path(__file__).with_name("prompt.txt").read_text(encoding="utf-8"), end="")
+    return 0
 
 
 def _guard(options) -> int:

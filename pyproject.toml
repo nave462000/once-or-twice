@@ -19,7 +19,7 @@ once-or-twice = "once_or_twice.cli:main"
 include = ["once_or_twice*"]
 
 [tool.setuptools.package-data]
-once_or_twice = ["page.html", "guards/*.mjs"]
+once_or_twice = ["page.html", "prompt.txt", "guards/*.mjs"]
 
 [tool.mypy]
 files = ["once_or_twice"]
