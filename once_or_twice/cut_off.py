@@ -50,6 +50,11 @@ class CutOff:
 
     def __init__(self, allow: list[str] | None = None):
         self.doorman = Doorman(allow or [])  # first, because it has to stay outside
+        for port in self.doorman.local:
+            try:
+                socket.create_connection(("127.0.0.1", port), 5).close()
+            except OSError:
+                raise SystemExit(f"Nothing answers at localhost:{port}, so we haven't started your agent.") from None
         alone, self.wrap = False, self._on_linux
         if sys.platform == "linux" and platform.machine() in NUMBERS:
             alone = _own_network()
@@ -76,16 +81,26 @@ class CutOff:
 
     def note(self, stopped: bool) -> str:
         """For the reader: what the agent could reach, and what it asked for in vain."""
-        reach = "Your agent could reach " + " and ".join(["the fake desk", *self.doorman.allow])
-        asked = "\n".join(f"    {host} ({n} time{'s' * (n > 1)})" for host, n in self.doorman.refused().items())
-        if asked:
-            says = f"""{reach}. It also asked for these, and was refused:
+        refused, never = self.doorman.ask()
+        got_to = [host for host in self.doorman.allow if host not in never]
+        says = "Your agent could reach " + " and ".join(["the fake desk", *got_to])
+        if refused:
+            asked = "\n".join(f"    {host} ({n} time{'s' * (n > 1)})" for host, n in refused.items())
+            says += f""". It also asked for these, and was refused:
 {asked}
 So this may not be how it really behaves, and it's no clean score. Give your agent a stand-in for each,
 or use --allow for a host that it may really reach. The README explains both."""
-        else:
-            says = f"{reach}, and nothing else on the network.\n{NEEDS_MORE}"
+        if never:
+            says += f"""{"" if refused else "."}
+It never got through to {" or ".join(never)}, although you named it. Maybe the name is wrong, or
+your agent's library doesn't use a web proxy. So this is no clean score. The README explains what to do."""
+        if not refused and not never:
+            says += f", and nothing else on the network.\n{NEEDS_MORE}"
         return says + (IT_STOPPED if stopped else "")
+
+    def in_doubt(self) -> bool:
+        """Did the agent have to do without something? Then a perfect score doesn't prove anything."""
+        return any(self.doorman.ask())
 
 
 def _libc() -> ctypes.CDLL:

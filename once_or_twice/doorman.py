@@ -1,4 +1,4 @@
-"""Lets the agent under test reach only the hosts you named, and writes down every other one it asks for.
+"""Lets the agent under test reach only the hosts you named, and writes down which ones it asks for.
 
 It's a small web proxy, which most programs use when these environment variables name one. It runs in a process
 of its own, because the test itself may move into a network with nothing in it. The test opens the doors in there
@@ -38,7 +38,7 @@ class Doorman:
     def __init__(self, allow: list[str]):
         self.allow = allow
         named = [split(address) for address in allow]
-        self.local = [port for host, port in named if host in HERE]
+        self.local = sorted({port for host, port in named if host in HERE})
         hosts = [
             f"{host}:{port}" for host, usual in named if host not in HERE for port in ([usual] if usual else [443, 80])
         ]
@@ -49,7 +49,7 @@ class Doorman:
 
     def open_doors(self, alone: bool) -> list[int]:
         """Opens them in the network we are in now. Returns the ports an agent may use besides the desk's."""
-        proxy = self._hand_over(0)
+        self.alone, proxy = alone, self._hand_over(0)
         if alone:  # programs on this computer are out of reach now, so they need a door as well
             for port in self.local:
                 self._hand_over(port)
@@ -65,15 +65,33 @@ class Doorman:
             self.line.recv(2)
             return door.getsockname()[1]
 
-    def refused(self) -> dict[str, int]:
-        self.line.sendall(b"?")
+    def ask(self) -> tuple[dict[str, int], list[str]]:
+        """Which hosts it refused, and how often. And which of the named ones the agent never got through to."""
         said = b""
-        while not said.endswith(b"\n"):
-            said += self.line.recv(65536)
-        return json.loads(said)
+        try:
+            self.line.sendall(b"?")
+            while not said.endswith(b"\n"):
+                said += self.line.recv(65536) or _gone()
+        except OSError:
+            raise SystemExit(
+                "Something stopped a part of this test, so there is no result. Please try again."
+            ) from None
+        refused, reached = json.loads(said)
+        never = [address for address in self.allow if not self._reached(address, reached)]
+        return refused, never
+
+    def _reached(self, address: str, reached: list[str]) -> bool:
+        host, port = split(address)
+        if host not in HERE:
+            return any(name in reached for name in ([f"{host}:{port}"] if port else [f"{host}:443", f"{host}:80"]))
+        return not self.alone or f"127.0.0.1:{port}" in reached  # if not alone, the agent goes there without us
 
 
 # The rest runs in the doorman's own process.
+
+
+def _gone() -> bytes:
+    raise ConnectionError("hung up")
 
 
 def pass_on(one: socket.socket, other: socket.socket) -> None:
@@ -96,7 +114,7 @@ def read_head(visitor: socket.socket) -> tuple[bytes, bytes]:
     while b"\r\n\r\n" not in got:
         more = visitor.recv(65536)
         if not more or len(got) > 1_000_000:
-            raise ConnectionError("hung up")
+            _gone()
         got += more
     head, _, rest = got.partition(b"\r\n\r\n")
     return head, rest
@@ -126,7 +144,7 @@ def answer(visitor: socket.socket, status: str, says: str) -> None:
     visitor.sendall(f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
 
 
-def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collections.Counter) -> None:
+def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collections.Counter, reached: set) -> None:
     """One request to a web proxy: a tunnel for https, or a whole request for http."""
     head, rest = read_head(visitor)
     first, *headers = head.split(b"\r\n")
@@ -143,6 +161,7 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         there, yours = go_outside(host, port, tunnel)
     except OSError as problem:
         return answer(visitor, "502 Bad Gateway", f"couldn't reach {host}: {problem}")
+    reached.add(f"{host}:{port}")
     with there:
         there.settimeout(None)
         if tunnel:
@@ -159,12 +178,13 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         pass_on(visitor, there)
 
 
-def stand_at(door: socket.socket, port: int, allowed: set, refused: collections.Counter) -> None:
+def stand_at(door: socket.socket, port: int, allowed: set, refused: collections.Counter, reached: set) -> None:
     def welcome(visitor: socket.socket) -> None:
         with visitor, suppress(OSError):
             if not port:
-                return serve(visitor, allowed, refused)
+                return serve(visitor, allowed, refused, reached)
             with socket.create_connection(("127.0.0.1", port), PATIENCE) as there:
+                reached.add(f"127.0.0.1:{port}")
                 there.settimeout(None)
                 pass_on(visitor, there)
 
@@ -174,17 +194,17 @@ def stand_at(door: socket.socket, port: int, allowed: set, refused: collections.
 
 
 def main(line: socket.socket, hosts: list[str]) -> None:
-    allowed, refused = {split(address) for address in hosts}, collections.Counter()
+    allowed, refused, reached = {split(address) for address in hosts}, collections.Counter(), set()
     while True:
         said, doors, _, _ = socket.recv_fds(line, 100, 1)
         if not said:
             os._exit(0)  # the test is over
         if doors:
             door = socket.socket(fileno=doors[0])
-            threading.Thread(target=stand_at, args=(door, int(said), allowed, refused), daemon=True).start()
+            threading.Thread(target=stand_at, args=(door, int(said), allowed, refused, reached), daemon=True).start()
             line.sendall(b"ok")
         else:
-            line.sendall(json.dumps(refused).encode() + b"\n")
+            line.sendall(json.dumps([refused, sorted(reached)]).encode() + b"\n")
 
 
 if __name__ == "__main__":

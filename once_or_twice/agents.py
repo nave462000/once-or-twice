@@ -173,7 +173,7 @@ def check_command(
                 )
     if cut_off:
         report.reach = cut_off.note(any(r.problem and r.verdict != RIGHT for r in report.results))
-        report.in_doubt = bool(cut_off.doorman.refused())
+        report.in_doubt = cut_off.in_doubt()
     return report
 
 
@@ -205,7 +205,7 @@ def _run(command: list[str], environment: dict, limit: float, cut_off: CutOff | 
     if done.returncode == 0:
         return ""
     lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
-    errors = [line for line in lines if re.search(r"(Error|Exception)\b.*: ", line)]
+    errors = [line for line in lines if re.search(r"(Error|Exception)\b|\bErrno\b", line)]
     return (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
 
 

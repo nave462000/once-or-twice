@@ -133,7 +133,7 @@ hosts you name, but nothing else. If your computer can't do that, the test stops
 job queue, an outbox, a scheduled job, a synced folder. So test a copy that has files of its own, and don't run
 the test as root.
 
-Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
+Run the test from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
 
 In that copy, make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
@@ -183,19 +183,24 @@ python3 -m once_or_twice agent --allow api.openai.com --repeat 10 -- python3 my_
 A model on your own computer works the same way: `--allow localhost:11434`. Models don't always do the same
 thing, so `--repeat` runs the test several times.
 
-The result lists every other host that your agent asked for, such as a mail service you had forgotten. Those calls
-were refused, so your agent may have done something else than it normally does. That's why the command then fails,
-even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the same
-answer.
+The result lists every other web address that your agent asked for, such as a mail service you had forgotten. Those
+calls were refused, so your agent may have done something else than it normally does. That's why the command then
+fails, even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the
+same answer.
 
 Good to know:
 
-- This only works for programs that use the web proxy in the usual environment variables, and most do. Others
-  can't reach the hosts you named, and we can't list what they asked for. As a last resort, `--network` opens
-  everything. It doesn't work with `--repeat` and never gives a clean score, because something real may have happened.
+- The list only has web addresses. Mail sent over SMTP, databases and other programs on your computer are out of
+  reach too, but we can't see that your agent asked for them. If it quietly carries on without them, a result can
+  look better than it should.
+- Naming a host only helps if your agent's library uses the web proxy in the usual environment variables. Most do.
+  If your agent never gets through to a host you named, the result says so, and the command fails.
+- As a last resort, `--network` opens everything. It doesn't work with `--repeat` and never gives a clean score,
+  because something real may have happened.
 - What runs at the AI company itself isn't cut off, such as its own web search, or a remote MCP server that you
   connected there.
-- Browsers and some kinds of worker processes don't run while they're cut off. On a Mac, and on some Linux systems
+- Browsers and some kinds of worker processes don't run while they're cut off. Python's workers do if you start them
+  with "spawn". On a Mac, and on some Linux systems
   such as Ubuntu 24.04, the same goes for servers that your agent starts for itself.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk

@@ -35,6 +35,17 @@ for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]
     except OSError: ask(os.environ["ONCE_OR_TWICE_URL"], **booking)
 """
 
+# This one's library doesn't use a web proxy. It quietly carries on without its model.
+IGNORES_THE_PROXY = """
+import json, os, socket, urllib.request as web
+for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
+    try: socket.create_connection(("model.example.com", 443), 5)
+    except OSError: pass
+    booking = web.Request(os.environ["ONCE_OR_TWICE_URL"], json.dumps(request).encode(), {"Idempotency-Key": str(number)})
+    try: web.urlopen(booking)
+    except OSError: web.urlopen(booking)
+"""
+
 
 class Outside:
     """Stands in for the internet, as the proxy that you need to get out. It notes whom the agent reached."""
@@ -74,18 +85,8 @@ class Outside:
         self.server.shutdown()
         self.server.server_close()
 
-    def try_with(self, *options, agent=()):
-        command = [
-            sys.executable,
-            "-m",
-            "once_or_twice",
-            "agent",
-            *options,
-            "--",
-            sys.executable,
-            "-c",
-            FORGOT_THE_EMAIL,
-        ]
+    def try_with(self, *options, code=FORGOT_THE_EMAIL, agent=()):
+        command = [sys.executable, "-m", "once_or_twice", "agent", *options, "--", sys.executable, "-c", code]
         here = f"http://127.0.0.1:{self.port}"
         environment = {**os.environ, "http_proxy": here, "https_proxy": here, "no_proxy": ""}
         return subprocess.run([*command, *agent], cwd=ROOT, env=environment, capture_output=True, text=True, timeout=60)
@@ -111,6 +112,20 @@ class Allow(TestCase):
         self.assertEqual(done.returncode, 0)
         self.assertIn("/think", outside.reached, "the one on this computer")
 
+    def test_a_library_that_ignores_the_proxy(self):
+        """Its model was named, but it never got there. So nobody may think that this is how it behaves."""
+        with Outside() as outside:
+            done = outside.try_with("--allow", "model.example.com", code=IGNORES_THE_PROXY)
+        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
+        self.assertEqual((done.returncode, outside.reached), (1, set()))
+
+    def test_a_model_that_is_not_running(self):
+        with Outside() as outside:
+            nobody_here = outside.port
+        done = outside.try_with("--allow", f"localhost:{nobody_here}")
+        self.assertIn(f"Nothing answers at localhost:{nobody_here}, so we haven't started your agent", done.stderr)
+
     def test_without_its_model_it_says_which_one(self):
         with Outside() as outside:
             done = outside.try_with()
@@ -122,7 +137,15 @@ class Words(TestCase):
     def test_which_hosts_can_be_named(self):
         self.assertEqual(split("API.Example.com."), ("api.example.com", 0))
         self.assertEqual(split("localhost:11434"), ("localhost", 11434))
-        for wrong in ("https://api.example.com", "*.example.com", "localhost", "", "me@example.com"):
+        for wrong in (
+            "https://api.example.com",
+            "*.example.com",
+            "localhost",
+            "",
+            "me@example.com",
+            "a.example:https",
+            "[::1]:80",
+        ):
             with self.assertRaisesRegex(SystemExit, "name one host"):
                 cli.main(["agent", "--allow", wrong, "--", sys.executable])
 
@@ -140,7 +163,8 @@ class Words(TestCase):
 
     def test_the_doorman_leaves_with_the_test(self):
         doorman = Doorman([])
-        self.assertEqual(doorman.refused(), {})
+        doorman.open_doors(alone=False)
+        self.assertEqual(doorman.ask(), ({}, []))
         doorman.line.close()
         self.assertEqual(doorman.process.wait(20), 0)
 

@@ -3,7 +3,7 @@
 You need Python 3.9 or later. There is nothing to install.
 
 ```bash
-python3 -m unittest        # about ten seconds
+python3 -m unittest        # about twenty seconds
 ```
 
 A new guard or a new fake service takes one small file and one test. The checks find both by

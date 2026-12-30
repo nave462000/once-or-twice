@@ -101,10 +101,13 @@ def _agent(options) -> int:
     if not command:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
     if not shutil.which(command[0]):
-        raise SystemExit(f"There is no program called {command[0]!r} here.")
+        raise SystemExit(f"Can't start {command[0]!r}. It isn't here, or it isn't a program that can be started.")
     for address in options.allow:
-        host, port = split(address)
-        if not host or set("/*@ ") & set(address) or (host in HERE and not port):
+        try:
+            host, port = split(address)
+        except ValueError:
+            host, port = "", 0
+        if not host or set("/*@[ ") & set(address) or (host in HERE and not port):
             raise SystemExit(f"--allow {address}: name one host, such as api.openai.com, or localhost:11434.")
     if options.network and (options.allow or options.repeat > 1):
         raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")
