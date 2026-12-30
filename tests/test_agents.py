@@ -2,12 +2,14 @@
 
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
 
-from once_or_twice import check_agent
-from once_or_twice.agents import check_command
+from once_or_twice import agents, check_agent
+from once_or_twice.agents import CASES, check_command
 from once_or_twice.clients import books_twice, corrected
+from once_or_twice.services.booking import BookingDesk
 
 HERE = Path(__file__).parent
 EXAMPLES = HERE.parent / "examples"
@@ -143,6 +145,22 @@ class Commands(TestCase):
             report = check_command([sys.executable, str(EXAMPLES / example)], honours_keys=False)
             self.assertEqual(report.acted_twice, (times, 3), f"{example}\n{report}")
         self.assertEqual(report.results[1].verdict, "acted twice", "the first booking arrived after it looked")
+
+    def days_ahead(self):
+        """How far away the customer's night is. And everything we tell the agent has to name the same one."""
+        desk, requests = agents._prepare("booking", CASES[-1], True)
+        night = date.fromisoformat(requests[0]["night"])
+        self.assertEqual((desk.example, desk.one.count(str(night)), desk.two.count(str(night))), (requests[0], 1, 1))
+        return (night - agents.date.today()).days if hasattr(agents, "date") else (night - date.today()).days
+
+    def test_the_night_is_never_over_and_never_far_away(self):
+        """It was one fixed night. Many agents refuse one that is over, and some only look 60 days ahead."""
+        self.assertIn(self.days_ahead(), range(15, 22))
+        for later in range(7):
+            with mock.patch.object(agents, "date", wraps=date) as calendar:
+                calendar.today.return_value = date(2027, 3, 5) + timedelta(days=later)
+                self.assertIn(self.days_ahead(), range(15, 22))
+        self.assertEqual(BookingDesk.example["night"], "2027-03-04", "the guards' published results have this one")
 
     def test_an_agent_that_never_stops(self):
         with self.assertRaisesRegex(SystemExit, "still running after 1 seconds"):
