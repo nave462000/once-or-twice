@@ -103,9 +103,9 @@ class Doorman:
         return json.loads(said)
 
     def ask(self) -> tuple[dict[str, int], list[str]]:
-        """Which hosts it refused, and how often. And which of the named ones the agent never got through to."""
-        refused, reached = self._tell("report")
-        return refused, [address for address in self.allow if not self._reached(address, reached)]
+        """Which hosts it blocked, and how often. And which of the named ones the agent never got through to."""
+        blocked, reached = self._tell("report")
+        return blocked, [address for address in self.allow if not self._reached(address, reached)]
 
     def _reached(self, address: str, reached: list[str]) -> bool:
         if sys.platform == "darwin" and split(address)[0] == HERE:
@@ -208,7 +208,7 @@ def answer(visitor: socket.socket, status: str, says: str) -> None:
     visitor.sendall(f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
 
 
-def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collections.Counter, reached: set) -> None:
+def serve(visitor: socket.socket, allowed: set[tuple[str, int]], blocked: collections.Counter, reached: set) -> None:
     """One request to a web proxy: a tunnel for https, or a whole question for http."""
     head, rest = read_head(visitor)
     first, *headers = head.split(b"\r\n")
@@ -218,13 +218,13 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         usual = 443 if tunnel else {"https": 443, "http": 80}[url.scheme]
         (host, port), left = split(target if tunnel else url.netloc, usual), length(headers)
     except (ValueError, KeyError):
-        refused["something that isn't a web address"] += 1
+        blocked["something that isn't a web address"] += 1
         return answer(visitor, "400 Bad Request", "this is a web proxy, and that wasn't a request to one")
     if (known_as(host), port) not in allowed:
-        refused[host if port in (80, 443) else f"{host}:{port}"] += 1
+        blocked[host if port in (80, 443) else f"{host}:{port}"] += 1
         return answer(visitor, "403 Forbidden", f"{host} isn't one of the hosts that were allowed")
     if not tunnel and url.scheme == "https":
-        refused[f"{host}, in a way that would have sent everything unencrypted"] += 1
+        blocked[f"{host}, in a way that would have sent everything unencrypted"] += 1
         return answer(visitor, "400 Bad Request", "for https, ask for a tunnel (CONNECT)")
     try:
         there, yours = go_outside(host, port, tunnel)
@@ -248,11 +248,11 @@ def serve(visitor: socket.socket, allowed: set[tuple[str, int]], refused: collec
         one_answer(visitor, there, left - len(rest[:left]))
 
 
-def stand_at(door: socket.socket, proxy: bool, allowed: set, refused: collections.Counter, reached: set) -> None:
+def stand_at(door: socket.socket, proxy: bool, allowed: set, blocked: collections.Counter, reached: set) -> None:
     def welcome(visitor: socket.socket) -> None:
         with visitor, suppress(OSError):
             if proxy:
-                return serve(visitor, allowed, refused, reached)
+                return serve(visitor, allowed, blocked, reached)
             address, port = door.getsockname()[:2]  # where we stand is where the program is, outside
             with socket.create_connection((address, port), PATIENCE) as there:
                 reached.add(f"{HERE}:{port}")
@@ -265,16 +265,16 @@ def stand_at(door: socket.socket, proxy: bool, allowed: set, refused: collection
 
 
 def main(line: socket.socket, hosts: list[str]) -> None:
-    allowed, refused, reached = {(known_as(h), p) for h, p in map(split, hosts)}, collections.Counter(), set()
+    allowed, blocked, reached = {(known_as(h), p) for h, p in map(split, hosts)}, collections.Counter(), set()
     while True:
         said, doors, _, _ = socket.recv_fds(line, 100, 1)
         if not said:
             os._exit(0)  # the test is over
         if doors:
             door = socket.socket(fileno=doors[0])
-            who = (door, said == b"proxy", allowed, refused, reached)
+            who = (door, said == b"proxy", allowed, blocked, reached)
             threading.Thread(target=stand_at, args=who, daemon=True).start()
-        line.sendall(json.dumps([refused, sorted(reached)]).encode() + b"\n")
+        line.sendall(json.dumps([blocked, sorted(reached)]).encode() + b"\n")
 
 
 if __name__ == "__main__":

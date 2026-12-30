@@ -126,12 +126,12 @@ class Host:
 @skipUnless(can_cut_off(), "this computer can't cut a program off")
 class Allow(TestCase):
     @in_every_way
-    def test_a_forgotten_email_is_refused_and_listed(self, way):
+    def test_a_forgotten_email_is_blocked_and_listed(self, way):
         with Host() as outside:
             done = outside.try_with("--allow", "model.example.com", way=way)
         self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
         self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("could reach the fake desk and model.example.com. It also asked for these", done.stdout)
+        self.assertIn("could reach the fake desk and model.example.com. It also tried to reach these", done.stdout)
         self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
         self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
 
@@ -175,7 +175,7 @@ class Allow(TestCase):
         with Host() as outside:
             done = outside.try_with(way=way)
         self.assertEqual(outside.reached, set())
-        self.assertIn("It also asked for these, and was refused:\n    model.example.com (1 time)", done.stderr)
+        self.assertIn("It also tried to reach these, and was blocked:\n    model.example.com (1 time)", done.stderr)
 
 
 class Visitors(TestCase):
@@ -193,10 +193,10 @@ class Visitors(TestCase):
                 if question == questions[-1]:
                     line.shutdown(socket.SHUT_WR)
                 answers.append(self.listen(line, None if question == questions[-1] else until))
-        refused, _ = doorman.ask()
+        blocked, _ = doorman.ask()
         doorman.line.close()
         doorman.process.wait(20)
-        return answers, refused
+        return answers, blocked
 
     def listen(self, line, until):
         said = b""
@@ -229,16 +229,16 @@ class Visitors(TestCase):
         """Some clients send a proxy the whole https request, with your key, instead of asking for a tunnel."""
         question = "GET https://model.example.com/ HTTP/1.1\r\nAuthorization: Bearer secret\r\n\r\n"
         with Host() as outside:
-            (answer,), refused = self.visit(outside, question)
+            (answer,), blocked = self.visit(outside, question)
         self.assertIn("400 Bad Request", answer)
         self.assertEqual(outside.reached, set())
-        self.assertEqual(refused, {"model.example.com, in a way that would have sent everything unencrypted": 1})
+        self.assertEqual(blocked, {"model.example.com, in a way that would have sent everything unencrypted": 1})
 
     def test_something_else(self):
         with Host() as outside:
-            (answer,), refused = self.visit(outside, "GET / HTTP/1.1\r\nHost: model.example.com\r\n\r\n")
+            (answer,), blocked = self.visit(outside, "GET / HTTP/1.1\r\nHost: model.example.com\r\n\r\n")
         self.assertIn("400 Bad Request", answer)
-        self.assertEqual((refused, outside.reached), ({"something that isn't a web address": 1}, set()))
+        self.assertEqual((blocked, outside.reached), ({"something that isn't a web address": 1}, set()))
 
 
 class Words(TestCase):

@@ -184,7 +184,7 @@ A model on your own computer works the same way: `--allow localhost:11434`. Mode
 thing, so `--repeat` runs the test several times.
 
 The result lists other web addresses that your agent asked for, such as a mail service you had forgotten. Those
-calls were refused, so your agent may have done something else than it normally does. That's why the command then
+calls were blocked, so your agent may have done something else than it normally does. That's why the command then
 fails, even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the
 same answer.
 
@@ -194,10 +194,10 @@ Good to know:
   usual environment variables name it. One that doesn't can't reach the hosts you named, and we can't list what it
   asked for. The same goes for mail sent over SMTP, and for databases. If your agent quietly carries on without them,
   a result can look better than it should.
-- **If your agent never gets through to a host you named,** the result says so, and the command fails. Only for
-  programs on a Mac itself, we can't tell.
-- **On some Linux systems, such as Ubuntu 24.04,** programs on your own computer need the proxy too. The usual Python
-  and Node libraries use it. Go's and Ruby's don't use it for `localhost`, and databases can't.
+- **If your agent never gets through to a host you named,** the result says so, and the command fails. On a Mac, we
+  can't tell that for programs on the same Mac.
+- **On some Linux systems, such as Ubuntu 24.04,** your agent needs the proxy even for programs on the same computer.
+  The usual Python and Node libraries use it for that. Go's and Ruby's don't, and databases can't.
 - **As a last resort, `--network` opens everything.** It doesn't work with `--repeat` and never gives a clean score,
   because something real may have happened.
 - **What runs at the AI company itself isn't cut off,** such as its own web search, or a remote MCP server that you

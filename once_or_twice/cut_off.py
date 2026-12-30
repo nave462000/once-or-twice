@@ -92,21 +92,21 @@ class CutOff:
 
     def note(self, stopped: bool) -> str:
         """For the reader: what the agent could reach, and what it asked for in vain."""
-        refused, never = self.doorman.ask()
+        blocked, never = self.doorman.ask()
         got_to = [host for host in self.doorman.allow if host not in never]
         says = "Your agent could reach " + " and ".join(["the fake desk", *got_to])
-        if refused:
-            asked = "\n".join(f"    {host} ({n} time{'s' * (n > 1)})" for host, n in refused.items())
-            says += f""". It also asked for these, and was refused:
+        if blocked:
+            asked = "\n".join(f"    {host} ({n} time{'s' * (n > 1)})" for host, n in blocked.items())
+            says += f""". It also tried to reach these, and was blocked:
 {asked}
 So this may not be how it really behaves, and it's no clean score. Give your agent a stand-in for each,
 or use --allow for a host that it may really reach. The README explains both."""
         if never:
-            says += f"""{"" if refused else "."}
+            says += f"""{"" if blocked else "."}
 It never got through to {" or ".join(never)}, although you named it. So this is no clean score.
 Maybe the name is wrong, or your agent's library doesn't use a web proxy in the usual way.
 The README explains more."""
-        if not refused and not never:
+        if not blocked and not never:
             says += f", and nothing else on the network.\n{NEEDS_MORE}"
         return says + (IT_STOPPED if stopped else "")
 
