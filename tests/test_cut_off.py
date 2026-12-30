@@ -60,7 +60,7 @@ class RealWorld:
     def __enter__(self):
         self.folder = tempfile.TemporaryDirectory()
         self.door = str(Path(self.folder.name, "door"))
-        self.seen, self.we_came, self.over = [], {}, False
+        self.seen, self.we_came, self.listeners, self.over = [], {}, [], False
         self.tcp, self.udp = socket.socket(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.file, self.file2 = socket.socket(socket.AF_UNIX), socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         here = ("127.0.0.1", 0)
@@ -94,12 +94,10 @@ class RealWorld:
                     elif not self.over:
                         self.seen.append(name)
 
-        threading.Thread(target=forever, daemon=True).start()
+        self.listeners.append(threading.Thread(target=forever, daemon=True))
+        self.listeners[-1].start()
 
-    def visitors(self):
-        """Everyone who got through so far. We knock ourselves and wait for that, so nobody before us is missed."""
-        for event in self.we_came.values():
-            event.clear()
+    def _knock(self):
         with socket.create_connection(self.tcp.getsockname()) as ours:
             ours.sendall(self.OURS)
         with socket.socket(socket.AF_UNIX) as ours:
@@ -109,13 +107,24 @@ class RealWorld:
             ours.sendto(self.OURS, self.udp.getsockname())
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as ours:
             ours.sendto(self.OURS, self.door.replace("door", "door2"))
+
+    def visitors(self):
+        """Everyone who got through so far. We knock ourselves and wait for that, so nobody before us is missed."""
+        for event in self.we_came.values():
+            event.clear()
+        self._knock()
         for name, event in self.we_came.items():
             if not event.wait(20):
                 raise AssertionError(f"our own visit over {name} got lost")
         return sorted(set(self.seen))
 
     def __exit__(self, *_):
+        """Let our listeners finish first. The next socket gets the number of a closed one, and a listener that still
+        waits on that number can turn up there and take a visitor away."""
         self.over = True
+        self._knock()
+        for listener in self.listeners:
+            listener.join(20)
         for one in (self.tcp, self.udp, self.file, self.file2):
             one.close()
         self.folder.cleanup()
