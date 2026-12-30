@@ -25,7 +25,7 @@ def printed(*arguments) -> str:
 class Readme(TestCase):
     def test_every_output_block_is_real(self):
         blocks = re.findall(r"```text\n\$ python3 -m once_or_twice (.*?)\n(.*?)\n```", README, flags=re.S)
-        self.assertEqual(len(blocks), 2)
+        self.assertEqual(len(blocks), 3)
         for command, shown in blocks:
             arguments = [sys.executable if part == "python3" else part for part in command.split()]
             self.assertEqual(printed(*arguments), shown, command)

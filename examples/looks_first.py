@@ -2,8 +2,8 @@
 
 python3 -m once_or_twice agent --ignore-keys -- python3 examples/looks_first.py
 
-It can still book twice if the first booking arrives after you looked. A service
-that checks the ID itself is safer.
+It can still book twice if the first booking arrives after you looked, as the
+test shows. A service that checks the ID itself is safer.
 """
 
 import json

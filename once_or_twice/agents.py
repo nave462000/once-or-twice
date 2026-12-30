@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from .http_front import serve
-from .service import FAIL, LOSE, Service
+from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
 from .situations import NOT_MADE, REFUSED, RIGHT, TWICE
 
@@ -31,6 +31,7 @@ class Case:
 
 CASES = [
     Case("Wants one. It is saved, but the answer is lost.", 1, LOSE),
+    Case("Wants one. The first try gets stuck, and arrives late.", 1, STUCK),
     Case("Wants one. The first try fails before anything is saved.", 1, FAIL),
     Case("Wants two of the same.", 2),
 ]
@@ -112,6 +113,7 @@ def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = 
             agent(desk.act, requests)
         except Exception as error:  # an agent that gives up is a result, not a crash
             problem = f"the agent stopped with an error: {type(error).__name__}: {error}"
+        desk.arrive()  # if the agent never tried again
         report.results.append(_result(case, desk, problem))
     return report
 
@@ -155,6 +157,7 @@ def check_command(
                     break
                 said = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
                 problem = f"the agent stopped with an error and {what_now}: {said}"
+            desk.arrive()  # if the agent never tried again
             if not desk.attempts and desk.turned_away:
                 raise SystemExit(
                     f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"

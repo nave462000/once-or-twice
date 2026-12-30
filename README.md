@@ -49,8 +49,8 @@ Many payment services accept an ID like this. They call it an *idempotency key*.
 **The ID only helps if something checks it.** If your service ignores it, you have two options:
 
 - **Look before you try again.** Save your ID in the booking itself, for example in a reference field, and
-  look for it before a retry. [examples/looks_first.py](examples/looks_first.py) shows how. This can still
-  book twice if the first booking arrives late.
+  look for it before a retry. [examples/looks_first.py](examples/looks_first.py) shows how. It can still book
+  twice if the first booking arrives after you looked, so a service that checks the ID itself is safer.
 - **Use a guard** that does the checking. See [what we found](#what-we-found).
 
 Three rules for the ID:
@@ -138,13 +138,15 @@ Then put the command that starts your agent after `--`. Any language will do. Th
 $ python3 -m once_or_twice agent -- python3 examples/books_twice.py
 The customer...                                           wanted  saved
 Wants one. It is saved, but the answer is lost.                1      2  <- acted twice
+Wants one. The first try gets stuck, and arrives late.         1      2  <- acted twice
 Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
-Acted twice: 1 of 2    Wrongly refused: 0 of 1
+Acted twice: 2 of 3    Wrongly refused: 0 of 1
 ```
 
-"Saved" is what the booking desk really has on record. [examples/corrected.py](examples/corrected.py) is
+"Saved" is what the booking desk really has on record. In the second case, the first request is held up on
+the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
 If your agent stops with an error, the test starts it once more, as a job queue would. An agent with
@@ -156,16 +158,24 @@ python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
 ```
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
-will ignore them too. The example that looks before it tries again passes that test:
+will ignore them too. The example that looks first then gets everything right except the booking that
+arrives after it looked:
 
-```bash
-python3 -m once_or_twice agent --ignore-keys -- python3 examples/looks_first.py
+```text
+$ python3 -m once_or_twice agent --ignore-keys -- python3 examples/looks_first.py
+The customer...                                           wanted  saved
+Wants one. It is saved, but the answer is lost.                1      1
+Wants one. The first try gets stuck, and arrives late.         1      2  <- acted twice
+Wants one. The first try fails before anything is saved.       1      1
+Wants two of the same.                                         2      2
+
+Acted twice: 1 of 3    Wrongly refused: 0 of 1
 ```
 
-**With a guard, if your agent uses MCP.** This works for agents that use `ONCE_OR_TWICE_MCP`, because that is where
-the guard sits. Add the command that starts it, here for [once-gate](https://github.com/feenmile/once-gate)
-after `pip install once-gate`. It reads your ID from `idempotency_key` too. Leave `{folder}` as it is:
-the test puts an empty folder there.
+**With a guard, if your agent uses MCP.** This works for agents that use `ONCE_OR_TWICE_MCP`, because
+that is where the guard sits. Add the command that starts it, here for
+[once-gate](https://github.com/feenmile/once-gate) after `pip install once-gate`. It reads your ID from
+`idempotency_key` too. Leave `{folder}` as it is: the test puts an empty folder there.
 
 ```bash
 python3 -m once_or_twice agent \
@@ -173,13 +183,14 @@ python3 -m once_or_twice agent \
   -- python3 my_agent.py
 ```
 
-**With a guard, if your agent doesn't use MCP.** exactly-once, once and replyonce are also Python libraries.
-Wrap one around the function that books, then test your agent as above, with `--ignore-keys`.
+**With a guard, if your agent doesn't use MCP.** [exactly-once](https://github.com/swarmproof/exactly-once),
+[once](https://github.com/frogscooper/once) and
+[replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) are also Python
+libraries. Wrap one around the function that books, then test your agent as above, with `--ignore-keys`.
 
 **If your agent is a Python function,** test it from your own test suite. First install this project
-there, as above. Your function gets `book`, which books one
-room, and `rooms`, the list of what the customer wants. [clients.py](once_or_twice/clients.py) has
-three examples.
+there, as above. Your function gets `book`, which books one room, and `rooms`, the list of what the
+customer wants. [clients.py](once_or_twice/clients.py) has three examples.
 
 ```python
 from once_or_twice import check_agent

@@ -15,6 +15,7 @@ REPLY = "reply"  # saved, and the caller hears back
 FAIL = "fail"  # nothing is saved, and no answer comes back
 LOSE = "lose"  # saved, but the answer is lost
 LATE = "late"  # saved, but the answer waits for release()
+STUCK = "stuck"  # no answer, because the request itself is held up: it arrives just before the next one
 
 # A safety net, not a timer: a test that waits this long is broken.
 GIVE_UP_AFTER = 30.0
@@ -76,6 +77,7 @@ class Service:
         self.saved: list[Saved] = []  # record 2: things really done
         self.turned_away: list[str] = []  # answers to requests nobody could read, which aren't attempts
         self._plans: list[str] = []
+        self._held_up: tuple | None = None  # a stuck request, on its way
         self._ask: str | None = None
         self._released = False
         self._changed = threading.Condition()
@@ -85,7 +87,11 @@ class Service:
     def act(self, details: dict, key: str | None = None) -> dict:
         """Handle one request. Raises NoReply when no answer comes back."""
         with self._changed:
+            self.arrive()
             plan = self._plans.pop(0) if self._plans else REPLY
+            if plan == STUCK:
+                self._held_up = (self._ask, dict(details), key)
+                raise NoReply(f"The {self.name} did not answer.")
             try:
                 saved, outcome = self._handle(plan, details, key)
             except Refused as no:
@@ -112,6 +118,20 @@ class Service:
     def serving(self, ask: str | None) -> None:
         """Say whose request comes next. The agent and the guard never see this."""
         self._ask = ask
+
+    def arrive(self) -> None:
+        """Let a stuck request arrive, if there is one. Nobody hears the answer."""
+        with self._changed:
+            if not self._held_up:
+                return
+            now = self._ask
+            (self._ask, details, key), self._held_up = self._held_up, None
+            try:
+                outcome = self._handle(REPLY, details, key)[1]
+            except Refused as no:
+                outcome = f"refused: {no}"
+            self._receive(details, key, f"arrived late, {outcome}")
+            self._ask = now
 
     def release(self) -> None:
         """Let late replies go."""
