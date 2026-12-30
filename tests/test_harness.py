@@ -1,5 +1,6 @@
 """Does the test itself tell right from wrong? Every mistake here is planted."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from once_or_twice import mcp_front, results, runs, situations
 from once_or_twice.cli import main
-from once_or_twice.guards import names
+from once_or_twice.guards import _start_redis, names
 from once_or_twice.runs import GuardProblem, McpRun
 from once_or_twice.service import Saved
 from once_or_twice.services import all_services
@@ -172,3 +173,18 @@ class NothingForgotten(TestCase):
 
     def test_every_guard_is_published(self):
         self.assertEqual({row["guard"] for row in results.published()}, set(names()))
+
+
+class Redis(TestCase):
+    def test_we_notice_when_it_is_ready_in_every_version(self):
+        """If we don't, the test of that guard waits forever."""
+        for line in (
+            "* The server is now ready to accept connections at /redis.sock",
+            "* Ready to accept connections unix",
+        ):
+            with self.subTest(line), tempfile.TemporaryDirectory() as folder:
+                fake = Path(folder, "redis-server")
+                fake.write_text(f"#!/bin/sh\necho '{line}'\n")
+                fake.chmod(0o755)
+                with patch.dict(os.environ, PATH=os.pathsep.join([folder, os.environ["PATH"]])):
+                    _start_redis(Path(folder)).communicate(timeout=20)

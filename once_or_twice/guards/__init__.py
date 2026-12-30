@@ -121,6 +121,6 @@ def _start_redis(folder: Path) -> subprocess.Popen:
     options = ["--port", "0", "--unixsocket", str(folder / "redis.sock"), "--save", "", "--dir", str(folder)]
     server = subprocess.Popen(["redis-server", *options], stdout=subprocess.PIPE)
     for line in server.stdout:
-        if b"Ready to accept connections" in line:
+        if b"ready to accept connections" in line.lower():  # 7.0 writes it differently than 7.2
             return server
     raise RuntimeError("redis-server did not start")
