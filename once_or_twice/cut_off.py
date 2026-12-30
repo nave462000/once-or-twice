@@ -88,7 +88,7 @@ class CutOff:
         return [sys.executable, "-I", __file__, "any" if self.alone else ",".join(map(str, ports)), *command]
 
     def _on_a_mac(self, command: list[str], ports: list[int]) -> list[str]:
-        ports = [*ports, *self.doorman.local]
+        ports = [*ports, *self.doorman.local]  # "localhost" is this Mac, at any of its addresses
         rules = MAC.format(ports=" ".join(f'(remote ip "localhost:{port}")' for port in ports))
         return ["/usr/bin/sandbox-exec", "-p", rules, *command]
 

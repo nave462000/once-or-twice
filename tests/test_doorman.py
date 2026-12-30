@@ -5,7 +5,6 @@ import socket
 import subprocess
 import sys
 import threading
-from contextlib import suppress
 from http.server import BaseHTTPRequestHandler
 from unittest import TestCase, mock, skipUnless
 
@@ -13,7 +12,7 @@ from once_or_twice import cli
 from once_or_twice.doorman import Doorman, split
 from once_or_twice.http_front import _Server
 
-from .support import ROOT, can_cut_off, ways_to_cut_off
+from .support import ROOT, can_cut_off, in_every_way
 
 # It asks its model before each booking. It also still sends a real email, but nobody notices when that fails.
 FORGOT_THE_EMAIL = """
@@ -118,76 +117,57 @@ class Host:
 
 @skipUnless(can_cut_off(), "this computer can't cut a program off")
 class Allow(TestCase):
-    def in_every_way(self):
-        for name, way in ways_to_cut_off().items():
-            with self.subTest(name), Host() as outside:
-                yield way, outside
-
-    def test_a_forgotten_email_is_refused_and_listed(self):
-        for way, outside in self.in_every_way():
+    @in_every_way
+    def test_a_forgotten_email_is_refused_and_listed(self, way):
+        with Host() as outside:
             done = outside.try_with("--allow", "model.example.com", way=way)
-            self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
-            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-            self.assertIn("could reach the fake desk and model.example.com. It also asked for these", done.stdout)
-            self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
-            self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
+        self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
+        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("could reach the fake desk and model.example.com. It also asked for these", done.stdout)
+        self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
+        self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
 
-    def test_everything_it_needs(self):
-        for way, outside in self.in_every_way():
-            with Host() as model:
-                hosts = (
-                    "model.example.com",
-                    "model.example.com:8080",
-                    "mail.example.com:80",
-                    f"localhost:{model.port}",
-                )
-                options = [part for host in hosts for part in ("--allow", host)]
-                done = outside.try_with(*options, way=way, agent=[str(model.port)])
-            self.assertIn("and nothing else on the network", done.stdout, done.stderr)
-            self.assertEqual((done.returncode, model.reached), (0, {"/think"}))
+    @in_every_way
+    def test_everything_it_needs(self, way):
+        with Host() as outside, Host() as model:
+            hosts = ("model.example.com", "model.example.com:8080", "mail.example.com:80", f"localhost:{model.port}")
+            options = [part for host in hosts for part in ("--allow", host)]
+            done = outside.try_with(*options, way=way, agent=[str(model.port)])
+        self.assertIn("and nothing else on the network", done.stdout, done.stderr)
+        self.assertEqual((done.returncode, model.reached), (0, {"/think"}))
 
-    def test_the_same_port_on_another_computer(self):
+    @skipUnless(sys.platform == "linux", "test_cut_off.py has one for the Mac")
+    @in_every_way
+    def test_the_same_port_on_another_computer(self, way):
         """Linux can't always tell them apart. So this is about the one that nobody named."""
-        elsewhere = another_address()
-        if not elsewhere:
-            self.skipTest("this computer has only one address")
-        for way, outside in self.in_every_way():
-            with Host() as stand_in, Host(elsewhere, stand_in.port) as real:
-                this_one = ("--allow", f"localhost:{stand_in.port}")
-                agent = [elsewhere, str(stand_in.port)]
-                done = outside.try_with(*this_one, way=way, code=FORGOT_ONE_PLACE, agent=agent)
-            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-            self.assertEqual((stand_in.reached, real.reached), ({"/think"}, set()))
+        with Host() as outside, Host() as stand_in, Host("127.0.0.3", stand_in.port) as real:
+            this_one, agent = ("--allow", f"localhost:{stand_in.port}"), ["127.0.0.3", str(stand_in.port)]
+            done = outside.try_with(*this_one, way=way, code=FORGOT_ONE_PLACE, agent=agent)
+        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertEqual((stand_in.reached, real.reached), ({"/think"}, set()))
 
-    def test_a_library_that_ignores_the_proxy(self):
+    @in_every_way
+    def test_a_library_that_ignores_the_proxy(self, way):
         """Its model was named, but it never got there. So nobody may think that this is how it behaves."""
-        for way, outside in self.in_every_way():
+        with Host() as outside:
             done = outside.try_with("--allow", "model.example.com", way=way, code=IGNORES_THE_PROXY)
-            self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-            self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
-            self.assertEqual((done.returncode, outside.reached), (1, set()))
+        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
+        self.assertEqual((done.returncode, outside.reached), (1, set()))
 
-    def test_a_model_that_is_not_running(self):
-        for way, outside in self.in_every_way():
-            with Host() as model:
-                pass
-            done = outside.try_with("--allow", f"localhost:{model.port}", way=way)
-            self.assertIn(f"Nothing answers at localhost:{model.port}, so we haven't started your agent", done.stderr)
+    @in_every_way
+    def test_a_model_that_is_not_running(self, way):
+        with Host() as outside, Host() as model:
+            pass
+        done = outside.try_with("--allow", f"localhost:{model.port}", way=way)
+        self.assertIn(f"Nothing answers at localhost:{model.port}, so we haven't started your agent", done.stderr)
 
-    def test_without_its_model_it_says_which_one(self):
-        for way, outside in self.in_every_way():
+    @in_every_way
+    def test_without_its_model_it_says_which_one(self, way):
+        with Host() as outside:
             done = outside.try_with(way=way)
-            self.assertEqual(outside.reached, set())
-            self.assertIn("It also asked for these, and was refused:\n    model.example.com (1 time)", done.stderr)
-
-
-def another_address():
-    """Of this computer. To programs, it's like another computer."""
-    if sys.platform == "linux":
-        return "127.0.0.3"
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as nothing_is_sent, suppress(OSError):
-        nothing_is_sent.connect(("192.0.2.1", 9))
-        return nothing_is_sent.getsockname()[0]
+        self.assertEqual(outside.reached, set())
+        self.assertIn("It also asked for these, and was refused:\n    model.example.com (1 time)", done.stderr)
 
 
 class Visitors(TestCase):

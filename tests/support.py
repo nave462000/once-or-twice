@@ -5,6 +5,7 @@ To test yours, add one small file to this folder. See CONTRIBUTING.md.
 
 from __future__ import annotations
 
+import functools
 import http.client
 import json
 import os
@@ -35,13 +36,21 @@ def can_cut_off() -> bool:
     return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != 77
 
 
-def ways_to_cut_off() -> dict[str, list[str]]:
-    """How to start our command: as anyone would and, on Linux, also in the way it uses where the first isn't allowed."""
+def in_every_way(test):
+    """Runs a test with our command as anyone would start it and, on Linux, also with the second way to cut an agent
+    off, which the command only uses where the first isn't allowed."""
     ways = {"as usual": [sys.executable, "-m", "once_or_twice"]}
     if sys.platform == "linux" and platform.machine() in cut_off.NUMBERS and cut_off._landlock_version() >= 4:
         code = "import sys; from once_or_twice import cli, cut_off; cut_off._own_network = lambda: False"
         ways["the second way"] = [sys.executable, "-c", f"{code}; sys.exit(cli.main(sys.argv[1:]))"]
-    return ways
+
+    @functools.wraps(test)
+    def in_each(self):
+        for name, way in ways.items():
+            with self.subTest(name):
+                test(self, way)
+
+    return in_each
 
 
 class ServiceTest:

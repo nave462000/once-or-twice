@@ -13,7 +13,7 @@ from unittest import TestCase, mock, skipUnless
 
 from once_or_twice import cli, cut_off
 
-from .support import can_cut_off, ways_to_cut_off
+from .support import can_cut_off, in_every_way
 
 ROOT = Path(__file__).parent.parent
 
@@ -133,32 +133,46 @@ class RealWorld:
 
 @skipUnless(can_cut_off(), "this computer can't cut a program off")
 class CutOff(TestCase):
-    def in_every_way(self):
-        for name, way in ways_to_cut_off().items():
-            with self.subTest(name), RealWorld() as world:
-                yield way, world
-
-    def test_an_agent_that_nobody_rewired_reaches_nothing(self):
-        for way, world in self.in_every_way():
+    @in_every_way
+    def test_an_agent_that_nobody_rewired_reaches_nothing(self, way):
+        with RealWorld() as world:
             done = world.try_with(UNTOUCHED, way=way)
             self.assertEqual(world.visitors(), [])
-            self.assertIn("never asked the booking desk", done.stderr)
-            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
+        self.assertIn("never asked the booking desk", done.stderr)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
 
-    def test_a_half_rewired_agent_reaches_only_the_desk(self):
-        for way, world in self.in_every_way():
+    @in_every_way
+    def test_a_half_rewired_agent_reaches_only_the_desk(self, way):
+        with RealWorld() as world:
             done = world.try_with(HALF_REWIRED, way=way)
             self.assertEqual(world.visitors(), [])
-            self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
+        self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
 
-    def test_one_real_email_is_stopped_and_explained(self):
-        for way, world in self.in_every_way():
+    @in_every_way
+    def test_one_real_email_is_stopped_and_explained(self, way):
+        with RealWorld() as world:
             done = world.try_with(ONE_REAL_EMAIL, way=way)
             self.assertEqual(world.visitors(), [])
-            self.assertIn("nothing went wrong on our side", done.stderr)
-            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
-            self.assertNotIn("Acted twice", done.stdout)
+        self.assertIn("nothing went wrong on our side", done.stderr)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
+        self.assertNotIn("Acted twice", done.stdout)
+
+    @skipUnless(sys.platform == "darwin", "only for a Mac")
+    def test_on_a_mac_a_named_port_is_not_open_on_other_computers(self):
+        """Nobody has this address. So without the rules, this would find nobody. With them, it isn't even allowed."""
+        code = "import socket, sys\ntry: socket.create_connection((sys.argv[1], int(sys.argv[2])), 5)\n"
+        code += "except OSError as problem: print(type(problem).__name__)"
+        with socket.create_server(("127.0.0.1", 0)) as model:
+            port = str(model.getsockname()[1])
+            start = cut_off.CutOff([f"localhost:{port}"]).start
+            said = [
+                subprocess.run(
+                    start([sys.executable, "-c", code, host, port], 9), capture_output=True, text=True
+                ).stdout
+                for host in ("192.0.2.1", "127.0.0.1")
+            ]
+        self.assertEqual(said, ["PermissionError\n", ""])
 
     @skipUnless(sys.platform == "darwin", "only for a Mac")
     def test_on_a_mac_it_cannot_ask_another_app(self):
