@@ -151,7 +151,7 @@ class Commands(TestCase):
         desk, requests = agents._prepare("booking", CASES[-1], True)
         night = date.fromisoformat(requests[0]["night"])
         self.assertEqual((desk.example, desk.one.count(str(night)), desk.two.count(str(night))), (requests[0], 1, 1))
-        return (night - agents.date.today()).days if hasattr(agents, "date") else (night - date.today()).days
+        return (night - agents.date.today()).days
 
     def test_the_night_is_never_over_and_never_far_away(self):
         """It was one fixed night. Many agents refuse one that is over, and some only look 60 days ahead."""
