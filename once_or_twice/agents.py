@@ -16,10 +16,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from .cut_off import Start
 from .http_front import serve
 from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
 from .situations import NOT_MADE, REFUSED, RIGHT, TWICE
+
+COULD_NOT_REACH = """The test only let it reach the fake service. If the error is about something else it needs,
+give it a stand-in for that, or see --network in the README."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,7 @@ class Report:
     """Two scores. They are never added up."""
 
     results: list[Result] = field(default_factory=list)
+    kept_away: bool = False  # from everything but the fake service
 
     def _count(self, verdict: str, wants: int) -> tuple[int, int]:
         cases = [r for r in self.results if r.case.wants == wants]
@@ -86,6 +91,8 @@ class Report:
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
         ]
+        if self.kept_away and any(r.problem and r.verdict != RIGHT for r in self.results):
+            lines += ["", f"Your agent stopped with an error, and that can change the result.\n{COULD_NOT_REACH}"]
         return "\n".join(lines)
 
 
@@ -125,11 +132,13 @@ def check_command(
     honours_keys: bool = True,
     repeat: int = 1,
     limit: float = 300,
+    start: Start | None = None,
 ) -> Report:
     """Test any command. It learns what to do from its environment.
 
     If it exits with an error it is started once more, the way a job queue or
-    a person would, with the same ONCE_OR_TWICE_FOLDER.
+    a person would, with the same ONCE_OR_TWICE_FOLDER. `start` can keep it
+    away from the rest of the network; see cut_off.py.
     """
     report = Report()
     for case in CASES * repeat:
@@ -147,10 +156,10 @@ def check_command(
             }
             if guard:  # it sits in front of the MCP server, so don't offer a way around it
                 del environment["ONCE_OR_TWICE_URL"]
-            problem = ""
+            problem, to_run = "", start(command, int(url.rpartition(":")[2])) if start else command
             for what_now in ("was started again", "stopped again after a restart"):
                 try:
-                    done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
+                    done = subprocess.run(to_run, env=environment, capture_output=True, text=True, timeout=limit)
                 except subprocess.TimeoutExpired:
                     raise SystemExit(f"The agent was still running after {limit:.0f} seconds.") from None
                 if done.returncode == 0:
@@ -166,8 +175,13 @@ def check_command(
                 where = "It can find the desk in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
                 if guard:
                     where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
-                raise SystemExit(
-                    f"The agent never asked the {desk.name} for a {desk.noun}. {where}\n{problem}".rstrip()
-                )
+                says = [f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem]
+                if start:
+                    says.insert(
+                        1, "The test kept it away from everything else, so it can't have called a real service."
+                    )
+                    says.append(COULD_NOT_REACH if problem else "")
+                raise SystemExit("\n".join(filter(None, says)))
             report.results.append(_result(case, desk, problem))
+            report.kept_away = start is not None
     return report

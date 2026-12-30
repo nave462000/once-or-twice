@@ -122,7 +122,12 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
 
-Make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
+**The test really starts your agent,** up to eight times. So that nothing real gets booked, paid or sent,
+your agent can only reach our fake booking desk: not the internet, and no other program on your computer.
+If your computer can't cut it off like that, the test stops before it starts your agent. Your agent can
+still change files, so test a copy of it.
+
+In that copy, make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
 
 | Variable | What is in it |
 |---|---|
@@ -149,12 +154,15 @@ Acted twice: 2 of 3    Wrongly refused: 0 of 1
 the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
-If your agent stops with an error, the test starts it once more, as a job queue would. An agent with
-an AI model in it doesn't always do the same thing, so run it several times. The command fails if
-anything went wrong, so you can also use it in your automatic checks:
+If your agent stops with an error, the test starts it once more, as a job queue would. The command fails if
+anything went wrong, so you can also use it in your automatic checks.
+
+**If your agent needs the internet to reach its AI model,** add `--network`. Then nothing stops it from
+calling your real service, so first take every such call out of the copy. A model doesn't always do the
+same thing either, so run the test several times:
 
 ```bash
-python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
+python3 -m once_or_twice agent --network --repeat 10 -- python3 my_agent.py
 ```
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
@@ -190,7 +198,8 @@ libraries. Wrap one around the function that books, then test your agent as abov
 
 **If your agent is a Python function,** test it from your own test suite. First install this project
 there, as above. Your function gets `book`, which books one room, and `rooms`, the list of what the
-customer wants. [clients.py](once_or_twice/clients.py) has three examples.
+customer wants. [clients.py](once_or_twice/clients.py) has three examples. Your function runs inside your
+own tests, so nothing cuts it off from the network here.
 
 ```python
 from once_or_twice import check_agent

@@ -1,25 +1,21 @@
 """What we tell readers has to be what the code does."""
 
 import copy
-import io
 import re
+import subprocess
 import sys
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import TestCase
 
 from once_or_twice import page, readme, results
-from once_or_twice.cli import main
 
 ROOT = Path(__file__).parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def printed(*arguments) -> str:
-    out = io.StringIO()
-    with redirect_stdout(out):
-        main(list(arguments))
-    return out.getvalue().rstrip()
+    command = [sys.executable, "-m", "once_or_twice", *arguments]
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True).stdout.rstrip()
 
 
 class Readme(TestCase):

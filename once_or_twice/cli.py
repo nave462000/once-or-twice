@@ -38,6 +38,12 @@ def main(arguments: list[str] | None = None) -> int:
         metavar="N",
         help="run every case N times, for agents that don't always do the same",
     )
+    agent.add_argument(
+        "--network",
+        action="store_true",
+        help="let your agent use the network, for example to reach its AI model; without this, it can only reach the "
+        "fake service",
+    )
     agent.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the command that starts your agent")
 
     guard = commands.add_parser("guard", help="test your own guard, or a published one that is installed here")
@@ -76,11 +82,15 @@ def _demo(_) -> int:
 
 def _agent(options) -> int:
     from .agents import check_command
+    from .cut_off import prepare
 
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
-    report = check_command(command, options.service, options.guard, not options.ignore_keys, options.repeat)
+    start = None if options.network else prepare()
+    report = check_command(
+        command, options.service, options.guard, not options.ignore_keys, options.repeat, start=start
+    )
     print(report)
     return 0 if report.all_right else 1
 
