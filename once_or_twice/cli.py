@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 
 from . import results
 from .guards import names
@@ -41,8 +42,8 @@ def main(arguments: list[str] | None = None) -> int:
     agent.add_argument(
         "--network",
         action="store_true",
-        help="let your agent use the network, for example to reach its AI model; without this, it can only reach the "
-        "fake service",
+        help="let your agent use the network, for example to reach its AI model. Careful: whatever in it still calls a "
+        "real service then really does",
     )
     agent.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the command that starts your agent")
 
@@ -87,10 +88,10 @@ def _agent(options) -> int:
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
-    start = None if options.network else prepare()
-    report = check_command(
-        command, options.service, options.guard, not options.ignore_keys, options.repeat, start=start
-    )
+    if not shutil.which(command[0]):
+        raise SystemExit(f"There is no program called {command[0]!r} here.")
+    way = None if options.network else prepare()
+    report = check_command(command, options.service, options.guard, not options.ignore_keys, options.repeat, way=way)
     print(report)
     return 0 if report.all_right else 1
 

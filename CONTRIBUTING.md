@@ -6,10 +6,6 @@ You need Python 3.9 or later. There is nothing to install.
 python3 -m unittest        # about ten seconds
 ```
 
-GitHub runs the tests on Linux for every change, and on a Mac once a week. If you change how programs are
-started or stopped, run them on a Mac too: in your own copy on GitHub, open **Actions**, then **check**,
-press **Run workflow** and pick your branch.
-
 A new guard or a new fake service takes one small file and one test. The checks find both by
 themselves, and tell you if anything is missing.
 
@@ -104,5 +100,29 @@ over HTTP and MCP. Then anyone can use it with `agent --service` and `guard --se
 - Only the standard library. Only a guard's own file may import that guard.
 - After changing results, run `python3 -m once_or_twice page`. A test compares the page and the
   README with the results.
+
+## Open a pull request
+
+- **Title:** `type(area): what it does`, for example `fix(booking): stop a late reply from booking twice`.
+  The area is optional, in small letters, digits and hyphens. The types are `feat` (something new), `fix` (a bug), `docs`, `test`, `ci`,
+  `refactor`, `perf`, `build` and `chore`. Use 72 characters or fewer, and no full stop. Add `!` before the
+  colon if the change breaks something people rely on.
+- **Description:** what changed, why, how you tested it and what could go wrong. The template asks for each.
+- **Size:** one reason to exist. If the title needs "and", make it two. Under 400 changed lines is easier
+  to review, not counting data and generated files.
+- **Checks:** the tests, code style, a clean install and the results page all have to pass. If a check
+  itself is broken, fix it in its own pull request. Don't skip it.
+- **Private things:** no keys, and no private details of real people. Made-up email addresses end in `example.com`.
+- **Review:** someone who didn't write the change reads it. If it changes a published number, a second
+  person tries to break it. Reviewers repeat each problem before they report it, and say what must be fixed
+  and what would just be nice.
+- **Bugs:** write a test that fails before your fix and passes after it.
+
+To check the style yourself, install [pipx](https://pipx.pypa.io/) and use the two `ruff` commands in
+[check.yml](.github/workflows/check.yml).
+
+The Mac tests run once a week, and on every pull request that changes how programs are started, stopped or cut
+off from the network. To run them on your own branch first, open **Actions** in your copy on GitHub and switch it
+on if GitHub asks. Then open **mac**, press **Run workflow** and pick your branch.
 
 Looking for something to do? There are [starter issues](docs/starter-issues.md).

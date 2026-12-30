@@ -5,26 +5,54 @@ service, that call has to fail. This is a safety net for agents that were only
 half rewired, not a prison for hostile ones.
 
     Linux, if it lets us   the whole test moves into a network of its own, with nothing else in it
-    Linux, if it doesn't   the agent may connect to our port, and to nothing else. It can't use socket files
-                           either, and some programs need those for themselves, such as Python 3.14's worker processes
+    Linux, if it doesn't   the agent may connect to our port, and to nothing else
     Mac                    the same, with the Mac's own sandbox
     Anywhere else          we don't start the agent
 
+The second way and the Mac's also keep an agent from its own local servers and socket files. Some worker processes
+need those, such as Python 3.14's.
+
+What it can't stop: an agent can still change files. The first way misses a socket file that a program opened with
+a relative path, or that a container keeps in an unusual place.
+
     python -I cut_off.py PORT COMMAND...    the second way: give up the rest of the network, then become COMMAND
+    python -I cut_off.py scout              try the first way, in a process that doesn't matter
 """
 
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import platform
+import signal
 import socket
+import stat
 import struct
+import subprocess
 import sys
+from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-Start = Callable[[list, int], list]
+
+@dataclass(frozen=True)
+class Way:
+    """How to start a command so that it reaches one port on this computer and nothing else."""
+
+    start: Callable[[list, int], list]
+    strict: bool = False  # it can't use its own servers and socket files either
+
+    def note(self, it_stopped: bool) -> str:
+        return ALONE + (STRICT if self.strict and it_stopped else "")
+
+
+ALONE = """Your agent could only reach the fake desk. If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do."""
+
+STRICT = """
+On this computer, it also couldn't use local servers of its own, or some kinds of worker processes."""
 
 CANNOT = """This computer can't cut your agent off from the network, so we haven't started it. Anything it books,
 pays or sends could be real.
@@ -38,18 +66,15 @@ MAC = """(version 1)
 (deny appleevent-send)"""
 
 
-def prepare() -> Start:
-    """How to start a command so that it reaches one port on this computer and nothing else.
-
-    On Linux this may move the whole process, so call it before starting any threads.
-    """
+def prepare() -> Way:
+    """Choose a way that works here. On Linux this may move the whole process, so call it before starting threads."""
     if sys.platform == "linux":
         if _own_network():
-            return lambda command, port: command
+            return Way(lambda command, port: command)
         if _landlock_version() >= 4 and platform.machine() in SOCKET_CALL:
-            return lambda command, port: [sys.executable, "-I", __file__, str(port), *command]
+            return Way(lambda command, port: [sys.executable, "-I", __file__, str(port), *command], strict=True)
     if sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
-        return lambda command, port: ["/usr/bin/sandbox-exec", "-p", MAC.format(port=port), *command]
+        return Way(lambda command, port: ["/usr/bin/sandbox-exec", "-p", MAC.format(port=port), *command], strict=True)
     raise SystemExit(CANNOT)
 
 
@@ -63,22 +88,21 @@ def _check(result: int) -> int:
     return result
 
 
-# The first way. See unshare(2), user_namespaces(7) and network_namespaces(7).
+# The first way. See unshare(2), user_namespaces(7), network_namespaces(7) and mount_namespaces(7).
 NEW_MOUNTS, NEW_USER, NEW_NETWORK = 0x00020000, 0x10000000, 0x40000000
-BIND, PRIVATE_AND_BELOW = 0x1000, 0x40000 | 0x4000
+BIND, FROM_OUTSIDE_ONLY = 0x1000, 0x80000 | 0x4000
 SET_INTERFACE_FLAGS, UP = 0x8914, 1
 
 
 def _own_network() -> bool:
-    # Ubuntu lets a program in and then refuses the rest, and there is no way back out. So a copy of us goes first.
-    scout = os.fork()
-    if not scout:
-        try:
-            _enter_own_network()
-            os._exit(0)
-        finally:
-            os._exit(1)
-    if os.waitpid(scout, 0)[1]:
+    """Ubuntu lets a program in and then refuses the rest, and there is no way back out. So a scout goes first."""
+    try:
+        if len(os.listdir("/proc/self/task")) > 1:
+            return False  # a program with threads can't go
+        scout = subprocess.run([sys.executable, "-I", __file__, "scout"], capture_output=True, text=True)
+    except OSError:
+        return False
+    if scout.stdout.strip() != "in":
         return False
     _enter_own_network()
     return True
@@ -88,22 +112,37 @@ def _enter_own_network() -> None:
     import fcntl
 
     libc, user, group = _libc(), os.geteuid(), os.getegid()
-    doors = _sockets_with_a_path()
-    _check(libc.unshare(NEW_USER | NEW_MOUNTS | NEW_NETWORK))
-    for name, text in (("setgroups", "deny"), ("uid_map", f"{user} {user} 1"), ("gid_map", f"{group} {group} 1")):
-        Path("/proc/self", name).write_text(text)
+    doors = _socket_files()
+    # Root doesn't need to become a new user for this, and would lose its rights over other people's files.
+    _check(libc.unshare(NEW_MOUNTS | NEW_NETWORK | (NEW_USER if user else 0)))
+    if user:
+        for name, text in (("setgroups", "deny"), ("uid_map", f"{user} {user} 1"), ("gid_map", f"{group} {group} 1")):
+            Path("/proc/self", name).write_text(text)
     with socket.socket() as any_socket:  # switch on this computer's own address, 127.0.0.1
         fcntl.ioctl(any_socket, SET_INTERFACE_FLAGS, struct.pack("16sh22x", b"lo", UP))
-    # Other programs also listen on files, such as Docker and local databases. Close those doors too, for us only.
-    _check(libc.mount(None, b"/", None, PRIVATE_AND_BELOW, None))
+    # Cover the files that other programs listen on. Nobody else sees that, but we still see what others change.
+    _check(libc.mount(None, b"/", None, FROM_OUTSIDE_ONLY, None))
     for door in doors:
-        libc.mount(b"/dev/null", door, None, BIND, None)  # it fails for files we can't see, which is fine
+        if libc.mount(b"/dev/null", door, None, BIND, None):
+            if ctypes.get_errno() not in (errno.ENOENT, errno.ENOTDIR, errno.EACCES):  # out of the agent's reach anyway
+                raise OSError(ctypes.get_errno(), f"can't cover {door!r}")
 
 
-def _sockets_with_a_path() -> list[bytes]:
-    listening = 0x10000
+def _socket_files() -> set[bytes]:
+    """Files that other programs listen on, such as Docker, local databases and the desktop."""
     lines = [line.split(None, 7) for line in Path("/proc/net/unix").read_bytes().splitlines()[1:]]
-    return [line[7] for line in lines if len(line) == 8 and int(line[3], 16) & listening and line[7][:1] == b"/"]
+    found = {line[7] for line in lines if len(line) == 8 and line[7][:1] == b"/"}
+    places = [(b"/run", 1), (b"/var/run", 1), (b"/tmp", 1)]  # that list doesn't have the ones from containers
+    while places:
+        place, depth = places.pop()
+        with suppress(OSError), os.scandir(place) as entries:  # some folders and files aren't ours to read
+            for entry in entries:
+                with suppress(OSError):
+                    if entry.is_dir(follow_symlinks=False):
+                        places += [(entry.path, depth + 1)] if depth < 5 else []
+                    elif not entry.is_file(follow_symlinks=False) and stat.S_ISSOCK(entry.stat().st_mode):
+                        found.add(entry.path)
+    return found
 
 
 # The second way. See landlock(7) and seccomp(2).
@@ -157,6 +196,19 @@ def _only_this_port(port: int) -> None:
     _check(libc.prctl(SET_FILTER, 2, struct.pack("HxxxxxxP", len(steps), ctypes.addressof(program)), 0, 0))
 
 
+def _become(command: list[str]) -> None:
+    for ignored in (signal.SIGPIPE, signal.SIGXFSZ):  # by Python, but your agent shouldn't inherit that
+        signal.signal(ignored, signal.SIG_DFL)
+    try:
+        os.execvp(command[0], command)
+    except OSError as problem:
+        sys.exit(f"Can't start {command[0]}: {problem.strerror}")
+
+
 if __name__ == "__main__":
-    _only_this_port(int(sys.argv[1]))
-    os.execvp(sys.argv[2], sys.argv[2:])
+    if sys.argv[1] == "scout":
+        _enter_own_network()
+        print("in")
+    else:
+        _only_this_port(int(sys.argv[1]))
+        _become(sys.argv[2:])

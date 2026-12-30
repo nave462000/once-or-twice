@@ -46,7 +46,8 @@ crashes in the middle of a call may be a third case.
 
 **Why:** this is our biggest caveat. Our scripted agents never lose an ID. Does a model keep it?
 **Start:** write an agent for `python3 -m once_or_twice agent --repeat 20` that runs a small local
-model. Keep it in `examples/`, and keep it optional: nobody should need a model to use this project.
+model. If the model runs as its own server, the test needs `--network` to reach it. Keep the agent in
+`examples/`, and keep it optional: nobody should need a model to use this project.
 **Done when:** the example prints how often the model booked twice, and how often it lost the ID.
 **For:** engineers whose agents book, pay or send things.
 

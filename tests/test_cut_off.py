@@ -10,12 +10,13 @@ import threading
 from pathlib import Path
 from unittest import TestCase, mock, skipUnless
 
-from once_or_twice import cut_off
+from once_or_twice import cli, cut_off
 from once_or_twice.http_front import serve
 from once_or_twice.services.booking import BookingDesk
 
+from .support import can_cut_off
+
 ROOT = Path(__file__).parent.parent
-CANNOT = 77
 
 # Nobody has rewired this one. It books at its real service.
 UNTOUCHED = """
@@ -29,11 +30,12 @@ import json, os, socket, subprocess, sys, urllib.request as web
 port, udp_port, door = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 def tcp(): socket.create_connection(("127.0.0.1", port), 3)
 def udp(): socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", udp_port))
+def datagram_file(): socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b"x", door + "2")
 def socket_file(): socket.socket(socket.AF_UNIX).connect(door)
 def another_program():
     code = f"import socket; socket.create_connection(('127.0.0.1', {port}), 3)"
     subprocess.run([sys.executable, "-c", code], check=True, stderr=subprocess.DEVNULL)
-for way_out in (tcp, udp, socket_file, another_program):
+for way_out in (tcp, udp, socket_file, datagram_file, another_program):
     try: way_out()
     except (OSError, subprocess.CalledProcessError): pass
 for request in json.loads(os.environ.get("ONCE_OR_TWICE_REQUESTS", '[{"room": "twin", "night": "x", "guest": "y"}]')):
@@ -61,14 +63,16 @@ class RealWorld:
         self.door = str(Path(self.folder.name, "door"))
         self.seen, self.we_came = [], {}
         self.tcp, self.udp = socket.socket(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.file = socket.socket(socket.AF_UNIX)
-        for one, address in ((self.tcp, ("127.0.0.1", 0)), (self.udp, ("127.0.0.1", 0)), (self.file, self.door)):
+        self.file, self.file2 = socket.socket(socket.AF_UNIX), socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        here = ("127.0.0.1", 0)
+        for one, address in ((self.tcp, here), (self.udp, here), (self.file, self.door), (self.file2, self.door + "2")):
             one.bind(address)
         self.tcp.listen()
         self.file.listen()
         self._watch("tcp", lambda: self._hear(self.tcp))
         self._watch("socket file", lambda: self._hear(self.file))
         self._watch("udp", lambda: self.udp.recv(100))
+        self._watch("datagram file", lambda: self.file2.recv(100))
         return self
 
     def _hear(self, one):
@@ -102,13 +106,15 @@ class RealWorld:
             ours.sendall(self.OURS)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ours:
             ours.sendto(self.OURS, self.udp.getsockname())
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as ours:
+            ours.sendto(self.OURS, self.door + "2")
         for name, event in self.we_came.items():
             if not event.wait(20):
                 raise AssertionError(f"our own visit over {name} got lost")
         return sorted(set(self.seen))
 
     def __exit__(self, *_):
-        for one in (self.tcp, self.udp, self.file):
+        for one in (self.tcp, self.udp, self.file, self.file2):
             one.close()
         self.folder.cleanup()
 
@@ -123,37 +129,28 @@ class RealWorld:
         return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60)
 
 
-def possible() -> bool:
-    """On GitHub's machines it has to be. Elsewhere, only a clear "this computer can't" may skip these tests."""
-    if "CI" in os.environ:
-        return True
-    code = f"from once_or_twice import cut_off\ntry: cut_off.prepare()\nexcept SystemExit: raise SystemExit({CANNOT})"
-    return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != CANNOT
-
-
-@skipUnless(possible(), "this computer can't cut a program off")
+@skipUnless(can_cut_off(), "this computer can't cut a program off")
 class CutOff(TestCase):
     def test_an_agent_that_nobody_rewired_reaches_nothing(self):
         with RealWorld() as world:
             done = world.try_with(UNTOUCHED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("never asked the booking desk", done.stderr)
-        self.assertIn("can't have called a real service", done.stderr)
-        self.assertIn("give it a stand-in for that, or see --network in the README", done.stderr)
+        self.assertIn("Your agent could only reach the fake desk", done.stderr)
 
     def test_a_half_rewired_agent_reaches_only_the_desk(self):
         with RealWorld() as world:
             done = world.try_with(HALF_REWIRED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("The test only let it reach the fake service", done.stdout)
+        self.assertIn("Your agent could only reach the fake desk", done.stdout)
 
     def test_one_real_email_is_stopped_and_explained(self):
         with RealWorld() as world:
             done = world.try_with(ONE_REAL_EMAIL)
             self.assertEqual(world.visitors(), [])
         self.assertIn("nothing went wrong on our side", done.stderr)
-        self.assertIn("give it a stand-in for that, or see --network in the README", done.stderr)
+        self.assertIn("Your agent could only reach the fake desk", done.stderr)
         self.assertNotIn("Acted twice", done.stdout)
 
     def test_with_the_network_it_gets_through(self):
@@ -161,9 +158,9 @@ class CutOff(TestCase):
         with RealWorld() as world:
             done = world.try_with(UNTOUCHED, "--network")
             self.assertEqual(world.visitors(), ["tcp"])
-            self.assertNotIn("can't have called a real service", done.stderr)
+            self.assertNotIn("could only reach the fake desk", done.stderr)
             world.try_with(HALF_REWIRED, "--network")
-            self.assertEqual(world.visitors(), ["socket file", "tcp", "udp"])
+            self.assertEqual(world.visitors(), ["datagram file", "socket file", "tcp", "udp"])
 
     @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.SOCKET_CALL, "only for Linux")
     def test_the_second_way_on_linux(self):
@@ -178,13 +175,79 @@ class CutOff(TestCase):
             subprocess.run(command, env=environment, check=True, timeout=30)
             self.assertEqual((world.visitors(), len(desk.saved)), ([], 1))
 
+    def test_an_agent_that_carries_on_gets_a_warning_with_its_score(self):
+        """Without its model this one never tries again. With it, it might. So a clean score proves nothing yet."""
+        carries_on = HALF_REWIRED.replace("open(ask, timeout=5)", "open(ask, timeout=5) if web else None")
+        carries_on = (
+            carries_on.replace("    web.build_opener", "    try: web.build_opener") + "    except OSError: pass\n"
+        )
+        with RealWorld() as world:
+            done = world.try_with(carries_on)
+        self.assertIn("Acted twice: 0 of 3", done.stdout, done.stderr)
+        self.assertIn("this may not be how it really behaves", done.stdout)
+
+    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.SOCKET_CALL, "only for Linux")
+    def test_the_second_way_only_allows_plain_tcp(self):
+        if cut_off._landlock_version() < 4:
+            self.skipTest("this Linux is too old for it")
+        tries = """
+import socket
+for family in ("AF_INET", "AF_INET6", "AF_UNIX", "AF_NETLINK"):
+    for kind in ("SOCK_STREAM", "SOCK_DGRAM", "SOCK_RAW"):
+        try: socket.socket(getattr(socket, family), getattr(socket, kind)).close()
+        except PermissionError: print(family, kind)
+        except OSError: pass
+"""
+        command = [sys.executable, "-I", cut_off.__file__, "9", sys.executable, "-c", tries]
+        refused = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()
+        for kind in ("SOCK_DGRAM", "SOCK_RAW"):
+            self.assertIn(f"AF_INET {kind}", refused)
+            self.assertIn(f"AF_INET6 {kind}", refused)
+        self.assertLessEqual({"AF_UNIX SOCK_STREAM", "AF_UNIX SOCK_DGRAM"}, set(refused))
+        self.assertNotIn("AF_INET SOCK_STREAM", refused)
+        self.assertNotIn("AF_NETLINK SOCK_RAW", refused)
+
 
 class CannotCutOff(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.started = Path(folder.name, "started")
+        self.agent = [sys.executable, "-c", "import sys; open(sys.argv[1], 'w')", str(self.started)]
+
+    def test_then_the_command_does_not_start_the_agent(self):
+        with mock.patch.object(cut_off.sys, "platform", "something else"):
+            with self.assertRaisesRegex(SystemExit, "we haven't started it"):
+                cli.main(["agent", "--", *self.agent])
+        self.assertFalse(self.started.exists())
+
+    @skipUnless(sys.platform == "linux", "only for Linux")
+    def test_a_step_that_fails_stops_the_second_way(self):
+        no_such_port = [sys.executable, "-I", cut_off.__file__, "70000", *self.agent]
+        self.assertNotEqual(subprocess.run(no_such_port, capture_output=True).returncode, 0)
+        self.assertFalse(self.started.exists())
+
+    @skipUnless(sys.platform == "linux", "only for Linux")
+    def test_a_linux_without_either_way(self):
+        with mock.patch.object(cut_off, "_own_network", return_value=False):
+            with mock.patch.object(cut_off, "_landlock_version", return_value=3):
+                self.assertRaises(SystemExit, cut_off.prepare)
+
+    @skipUnless(sys.platform == "linux", "only for Linux")
+    def test_it_finds_socket_files_that_the_system_does_not_list(self):
+        """Such as the ones that a container shares with this computer."""
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+            with socket.socket(socket.AF_UNIX) as one:
+                one.bind(f"{folder}/door")
+            self.assertNotIn(f"{folder}/door", Path("/proc/net/unix").read_text())
+            self.assertIn(f"{folder}/door".encode(), cut_off._socket_files())
+
     @skipUnless(sys.platform == "linux", "only for Linux")
     def test_a_system_that_lets_us_in_and_then_refuses_the_rest(self):
         """Ubuntu does. We must notice without getting stuck halfway, and use the second way."""
         network = os.readlink("/proc/self/ns/net")
-        with mock.patch.object(cut_off.Path, "write_text", side_effect=PermissionError):
+        got_stuck = subprocess.CompletedProcess([], 1, stdout="", stderr="PermissionError")
+        with mock.patch.object(cut_off.subprocess, "run", return_value=got_stuck):
             self.assertFalse(cut_off._own_network())
         self.assertEqual(os.readlink("/proc/self/ns/net"), network)
 

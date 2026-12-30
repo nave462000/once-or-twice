@@ -1,13 +1,23 @@
 """What we tell readers has to be what the code does."""
 
 import copy
+import os
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
+import uuid
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from once_or_twice import page, readme, results
+from once_or_twice.clients import corrected
+from once_or_twice.service import LOSE, NoReply
+from once_or_twice.services.booking import BookingDesk
+from once_or_twice.situations import REFUSED
+
+from .support import can_cut_off
 
 ROOT = Path(__file__).parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -23,8 +33,39 @@ class Readme(TestCase):
         blocks = re.findall(r"```text\n\$ python3 -m once_or_twice (.*?)\n(.*?)\n```", README, flags=re.S)
         self.assertEqual(len(blocks), 3)
         for command, shown in blocks:
+            if command.startswith("agent") and not can_cut_off():
+                continue  # it rightly refuses to start the agent
             arguments = [sys.executable if part == "python3" else part for part in command.split()]
             self.assertEqual(printed(*arguments), shown, command)
+
+    def test_the_python_examples_work_as_printed(self):
+        the_fix, own_test, _ = self.examples()
+        desk = BookingDesk()
+        desk.next_replies(LOSE)
+        exec(the_fix, {"uuid": uuid, "NoReply": NoReply, "book": desk.act, "room": desk.example})
+        self.assertEqual((len(desk.attempts), len(desk.saved)), (2, 1), "it tried twice and booked once")
+        mine = {"my_agent": corrected}
+        exec(own_test, mine)
+        mine["test_my_agent"]()
+
+    def test_the_guard_example_works_as_printed(self):
+        """With a program called my-guard that takes the same options, and looks for the ID in the same place."""
+        with tempfile.TemporaryDirectory() as folder:
+            file, program = Path(folder, "my_guard.py"), Path(folder, "my-guard")
+            file.write_text(self.examples()[2], encoding="utf-8")
+            toy = shlex.join([sys.executable, str(ROOT / "tests" / "toy_proxy.py"), "compares details"])
+            program.write_text(
+                f'#!/bin/sh\nfolder=$(dirname "$2")\nshift 2\nexec {toy} "$folder" "$@"\n', encoding="utf-8"
+            )
+            program.chmod(0o755)
+            with mock.patch.dict(os.environ, PATH=os.pathsep.join([folder, os.environ["PATH"]])):
+                without_ids, with_ids = results.run_guard(str(file), 1, "booking")
+        verdicts = [{outcome["verdict"] for outcome in row["situations"]} for row in (without_ids, with_ids)]
+        self.assertIn(REFUSED, verdicts[0], "this toy guard can only tell two orders apart by their IDs")
+        self.assertNotIn(REFUSED, verdicts[1], "so with IDs it lets the second one through")
+
+    def examples(self):
+        return re.findall(r"```python\n(.*?)```", README, flags=re.S)
 
     def test_the_table_matches_the_results(self):
         self.assertIn(readme.table(results.published()), README, "run readme.table() again")

@@ -25,6 +25,9 @@ once_or_twice = ["page.html", "guards/*.mjs"]
 line-length = 120
 target-version = "py39"
 
+[tool.ruff.format]
+exclude = ["*.md"] # the comments in the examples are lined up for readers
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]  # the formatter wraps code; sentences may run on

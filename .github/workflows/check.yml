@@ -1,5 +1,7 @@
-# Every change: the tests on Linux. A changed guard: run it again.
-# Every week, or when someone presses "Run workflow": the tests on a Mac, and do the published results still hold?
+# Every change: the tests on Linux, code style, a clean install, and the results page on a phone and a laptop.
+# A changed guard is run again too.
+# Every week, or when someone presses "Run workflow": the tests on a Mac, links to other sites, and whether the
+# published results still hold.
 name: check
 on:
   push:
@@ -13,23 +15,65 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-24.04 # newer Ubuntu machines don't offer Python 3.9
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12", "3.14"]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest
+  cut-off: # Ubuntu allows the first way in cut_off.py only with this switch, or to root. The tests above use the second
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+      - run: python3 -c "from once_or_twice import cut_off; raise SystemExit(not cut_off._own_network())"
+      - run: python3 -m unittest tests.test_cut_off
+      - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=1
+      - run: sudo python3 -c "from once_or_twice import cut_off; raise SystemExit(not cut_off._own_network())"
+      - run: sudo python3 -m unittest tests.test_cut_off
+  style:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pipx run ruff==0.17.8 format --check .
+      - run: pipx run ruff==0.17.8 check .
+  install: # into an empty place, and used from a folder that isn't this one
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --quiet .
+          installed=$("$RUNNER_TEMP/clean/bin/python" -I -c 'import once_or_twice; print(once_or_twice.__path__[0])')
+          diff -r --exclude=__pycache__ once_or_twice "$installed" # nothing may be left out of the package
+      - working-directory: ${{ runner.temp }}
+        run: |
+          clean/bin/python -m once_or_twice demo
+          clean/bin/python -m once_or_twice agent -- python3 "$GITHUB_WORKSPACE/examples/corrected.py"
+          clean/bin/python -m once_or_twice agent -- python3 "$GITHUB_WORKSPACE/examples/books_twice.py" \
+            | tee /dev/stderr | grep --quiet "Acted twice: 2 of 3" # it has to be caught
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm install --no-save --ignore-scripts playwright-core@1.66.1 axe-core@4.14.1
+      - run: node .github/check_page.mjs
   tests-on-a-mac: # GitHub is often short of Macs, and a change shouldn't show as failing because none was free
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: |
             3.9
@@ -43,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - env:
@@ -57,5 +101,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 -m once_or_twice reproduce all
+  links:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 .github/check_links.py

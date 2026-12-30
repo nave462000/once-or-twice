@@ -106,7 +106,13 @@ as `results/index.html`. Is something wrong or unfair? See [CORRECTIONS.md](CORR
 
 ## Try it
 
-You need Python 3.9 or later, on Linux or a Mac. Download the project and run it from its folder:
+If you have [uv](https://docs.astral.sh/uv/), one line is enough:
+
+```bash
+uvx --from git+https://github.com/nave462000/once-or-twice once-or-twice demo
+```
+
+If you don't, you need Python 3.9 or later, on Linux or a Mac. Download the project and run it from its folder:
 
 ```bash
 git clone https://github.com/nave462000/once-or-twice
@@ -119,13 +125,13 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
+**The test really starts your agent,** up to nine times, and more with `--repeat`. So that nothing real gets
+booked, paid or sent, your agent can only reach our fake booking desk: not the internet, and not the other
+programs on your computer. If your computer can't cut it off like that, the test stops before it starts your
+agent. Your agent can still change files, so test a copy of it.
+
 Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
-
-**The test really starts your agent,** up to nine times. So that nothing real gets booked, paid or sent,
-your agent can only reach our fake booking desk: not the internet, and no other program on your computer.
-If your computer can't cut it off like that, the test stops before it starts your agent. Your agent can
-still change files, so test a copy of it.
 
 In that copy, make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
 
@@ -135,6 +141,7 @@ In that copy, make your agent book at our fake booking desk instead of your real
 | `ONCE_OR_TWICE_REQUESTS` | The same as a JSON list, for a simple script |
 | `ONCE_OR_TWICE_URL` | The desk's web address. `POST` one item from that list to book it, with your ID in an `Idempotency-Key` header. `GET` shows what is booked so far |
 | `ONCE_OR_TWICE_MCP` | The same desk for agents that get their tools over MCP, a common standard for that. It is the command that starts the server, as a JSON list. Its `book_room` tool takes your ID as `idempotency_key` |
+| `ONCE_OR_TWICE_MCP_URL` | The same MCP server at a web address, for agents that connect to their tools that way. When an answer is lost here, the connection drops, as it would on a real network. Only programs on this computer can reach it |
 | `ONCE_OR_TWICE_FOLDER` | A folder that survives a restart, where your agent can save its IDs |
 
 Then put the command that starts your agent after `--`. Any language will do. This one books twice:
@@ -148,6 +155,9 @@ Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
 Acted twice: 2 of 3    Wrongly refused: 0 of 1
+
+Your agent could only reach the fake desk. If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
@@ -159,13 +169,20 @@ the test ends there and says why, because a score would mean nothing. After that
 an error, the test starts it once more, as a job queue would. The command fails if anything went wrong, so you
 can also use it in your automatic checks.
 
-**If your agent needs the internet to reach its AI model,** add `--network`. Then nothing stops it from
-calling your real service, so first take every such call out of the copy. A model doesn't always do the
-same thing either, so run the test several times:
+**If your agent needs something else,** such as an AI model or a database, it can't reach that during the test.
+An agent that carries on without it may behave differently then, so the result can be wrong. You have two choices:
 
-```bash
-python3 -m once_or_twice agent --network --repeat 10 -- python3 my_agent.py
-```
+- **The safer one is a stand-in** in your copy, such as a function that always gives the same answer.
+- **With `--network`, your agent can reach everything again.** Nothing stops it from calling your real service
+  then, so first take every such call out of the copy. A model doesn't always do the same thing, so also run the
+  test several times:
+
+  ```bash
+  python3 -m once_or_twice agent --network --repeat 10 -- python3 my_agent.py
+  ```
+
+On a Mac, and on some Linux systems such as Ubuntu 24.04, your agent can't use local servers of its own during the
+test either, or some kinds of worker processes.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that
@@ -180,7 +197,13 @@ Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
+
+Your agent could only reach the fake desk. If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
+
+If your agent acted twice although your own code never tries again, look at the library that makes the
+connection. Some send a request again by themselves when the connection drops.
 
 **With a guard, if your agent uses MCP.** This works for agents that use `ONCE_OR_TWICE_MCP`, because
 that is where the guard sits. Add the command that starts it, here for

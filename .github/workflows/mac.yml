@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - once_or_twice/agents.py
+      - once_or_twice/cli.py
       - once_or_twice/cut_off.py
       - once_or_twice/runs.py
       - tests/test_cut_off.py
@@ -24,7 +25,6 @@ jobs:
             3.9
             3.12
             3.14
-      - run: python3.12 .github/mac_timing.py # temporary
-      - run: python3.12 -m unittest -v
       - run: python3.9 -m unittest
+      - run: python3.12 -m unittest
       - run: python3.14 -m unittest
