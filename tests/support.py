@@ -5,8 +5,11 @@ To test yours, add one small file to this folder. See CONTRIBUTING.md.
 
 from __future__ import annotations
 
+import functools
 import http.client
 import json
+import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -14,13 +17,40 @@ import threading
 from contextlib import closing
 from pathlib import Path
 
-from once_or_twice import mcp_front, results
+from once_or_twice import cut_off, mcp_front, results
 from once_or_twice.guards import LIBRARY, PROXY, WEB, find
 from once_or_twice.http_front import describe, serve
 from once_or_twice.page import AFTER_AN_ERROR
 from once_or_twice.runs import McpRun
 from once_or_twice.service import FAIL, LATE, LOSE, STUCK, NoReply, Refused
 from once_or_twice.services import all_services
+
+ROOT = Path(__file__).parent.parent
+
+
+def can_cut_off() -> bool:
+    """On GitHub's machines it has to be. Elsewhere, only a clear "this computer can't" may skip these tests."""
+    if "CI" in os.environ:
+        return True
+    code = "from once_or_twice import cut_off\ntry: cut_off.CutOff()\nexcept SystemExit: raise SystemExit(77)"
+    return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != 77
+
+
+def in_every_way(test):
+    """Runs a test with our command as anyone would start it and, on Linux, also with the second way to cut an agent
+    off, which the command only uses where the first isn't allowed."""
+    ways = {"as usual": [sys.executable, "-m", "once_or_twice"]}
+    if sys.platform == "linux" and platform.machine() in cut_off.NUMBERS and cut_off._landlock_version() >= 4:
+        code = "import sys; from once_or_twice import cli, cut_off; cut_off._own_network = lambda: False"
+        ways["the second way"] = [sys.executable, "-c", f"{code}; sys.exit(cli.main(sys.argv[1:]))"]
+
+    @functools.wraps(test)
+    def in_each(self):
+        for name, way in ways.items():
+            with self.subTest(name):
+                test(self, way)
+
+    return in_each
 
 
 class ServiceTest:

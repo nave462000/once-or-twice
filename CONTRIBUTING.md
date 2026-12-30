@@ -3,7 +3,7 @@
 You need Python 3.9 or later. There is nothing to install.
 
 ```bash
-python3 -m unittest        # about ten seconds
+python3 -m unittest        # about twenty seconds
 ```
 
 A new guard or a new fake service takes one small file and one test. The checks find both by
@@ -121,8 +121,8 @@ over HTTP and MCP. Then anyone can use it with `agent --service` and `guard --se
 To check the style yourself, install [pipx](https://pipx.pypa.io/) and use the two `ruff` commands in
 [check.yml](.github/workflows/check.yml).
 
-The Mac tests run once a week. If you change how programs are started or stopped, run them on your branch
-too: in your own copy on GitHub, open **Actions** and switch it on if GitHub asks. Then open **check**, press
-**Run workflow** and pick your branch. This also repeats every published result, so it takes a few minutes.
+The Mac tests run once a week, and on every pull request that changes how programs are started, stopped or cut
+off from the network. To run them on your own branch first, open **Actions** in your copy on GitHub and switch it
+on if GitHub asks. Then open **mac**, press **Run workflow** and pick your branch.
 
 Looking for something to do? There are [starter issues](docs/starter-issues.md).

@@ -1,33 +1,31 @@
 """What we tell readers has to be what the code does."""
 
 import copy
-import io
 import os
 import re
 import shlex
+import subprocess
 import sys
 import tempfile
 import uuid
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import TestCase, mock
 
 from once_or_twice import page, readme, results
-from once_or_twice.cli import main
 from once_or_twice.clients import corrected
 from once_or_twice.service import LOSE, NoReply
 from once_or_twice.services.booking import BookingDesk
 from once_or_twice.situations import REFUSED
+
+from .support import can_cut_off
 
 ROOT = Path(__file__).parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def printed(*arguments) -> str:
-    out = io.StringIO()
-    with redirect_stdout(out):
-        main(list(arguments))
-    return out.getvalue().rstrip()
+    command = [sys.executable, "-m", "once_or_twice", *arguments]
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True).stdout.rstrip()
 
 
 class Readme(TestCase):
@@ -35,6 +33,8 @@ class Readme(TestCase):
         blocks = re.findall(r"```text\n\$ python3 -m once_or_twice (.*?)\n(.*?)\n```", README, flags=re.S)
         self.assertEqual(len(blocks), 3)
         for command, shown in blocks:
+            if command.startswith("agent") and not can_cut_off():
+                continue  # it rightly refuses to start the agent
             arguments = [sys.executable if part == "python3" else part for part in command.split()]
             self.assertEqual(printed(*arguments), shown, command)
 

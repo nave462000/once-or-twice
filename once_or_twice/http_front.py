@@ -16,6 +16,7 @@ import socket
 import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import urlsplit
 
 from .mcp_front import VERSIONS, Front
@@ -124,7 +125,7 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
 
         def _mcp(self, body: bytes) -> None:
             name = urlsplit(f"//{self.headers.get('Host')}").hostname
-            if "Origin" in self.headers or name not in ("127.0.0.1", "localhost"):
+            if "Origin" in self.headers or name not in ("localhost", self.server.server_address[0]):
                 return self._answer(403, {"error": "this is for programs on this computer, not for web pages"})
             version = self.headers.get("MCP-Protocol-Version")
             if version and version not in VERSIONS:
@@ -172,17 +173,22 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
+    def server_bind(self) -> None:
+        """Without looking up this computer's name. Nobody needs it, and on some Macs that takes half a minute."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def handle_error(self, *_: object) -> None:  # hang-ups are part of the test
         pass
 
 
 @contextmanager
-def serve(service: Service, port: int = 0):
+def serve(service: Service, port: int = 0, host: str = "127.0.0.1"):
     """Run the service until the `with` block ends. Yields its address."""
-    server = _Server(("127.0.0.1", port), _handler(service))
+    server = _Server((host, port), _handler(service))
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
+        yield f"http://{host}:{server.server_address[1]}"
     finally:
         service.release()
         server.shutdown()

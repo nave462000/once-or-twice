@@ -28,7 +28,7 @@ $ python3 -m once_or_twice demo
    Without IDs, the second room was never booked. Grace's agent was told
    B1, then B1 again. Both looked like success, so nobody noticed.
 
-Test your own agent:  first read the warning in README.md, because the test really starts it
+Test your own agent:  python3 -m once_or_twice agent -- COMMAND
 See the guards:       results/index.html
 ```
 
@@ -125,18 +125,18 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
-> [!WARNING]
-> **The test really starts your agent, up to eight times.** Anything you haven't pointed at our fake
-> booking desk really happens, every time: a booking, a payment, an email. The result won't tell you, and
-> can still say that everything is fine.
->
-> Only test a copy of your agent, with no real keys in it and no way to reach your real services. We're
-> working on a version that makes sure of this for you.
+**The test really starts your agent,** up to nine times, and more with `--repeat`. So that nothing real gets
+booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk and the
+hosts you name, but nothing else. If your computer can't do that, the test stops before it starts your agent.
 
-Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
+**Files are not cut off.** Your agent can still change them, and other programs may act on them, now or later: a
+job queue, an outbox, a scheduled job, a synced folder. So test a copy that has files of its own, and don't run
+the test as root.
+
+Run the test from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
 
-Make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
+In that copy, make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
 
 | Variable | What is in it |
 |---|---|
@@ -158,14 +158,53 @@ Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
 Acted twice: 2 of 3    Wrongly refused: 0 of 1
+
+Your agent could reach the fake desk, and nothing else on the network.
+If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
 the way and arrives just after the agent has tried again. [examples/corrected.py](examples/corrected.py) is
 the same agent with the fix.
 
-If your agent stops with an error, the test starts it once more, as a job queue would. The command fails if
-anything went wrong.
+The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then,
+the test ends there and says why, because a score would mean nothing. After that, when your agent stops with
+an error, the test starts it once more, as a job queue would. The command fails if anything went wrong, so you
+can also use it in your automatic checks.
+
+**If your agent needs something else,** such as its AI model, name it with `--allow`, once for each host.
+Everything else stays out of reach:
+
+```bash
+python3 -m once_or_twice agent --allow api.openai.com --repeat 10 -- python3 my_agent.py
+```
+
+A model on your own computer works the same way: `--allow localhost:11434`. Models don't always do the same
+thing, so `--repeat` runs the test several times.
+
+The result lists other web addresses that your agent asked for, such as a mail service you had forgotten. Those
+calls were blocked, so your agent may have done something else than it normally does. That's why the command then
+fails, even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the
+same answer.
+
+Good to know:
+
+- **All of this goes through a small web proxy** that the test runs. Most programs use it by themselves, because the
+  usual environment variables name it. One that doesn't can't reach the hosts you named, and we can't list what it
+  asked for. The same goes for mail sent over SMTP, and for databases. If your agent quietly carries on without them,
+  a result can look better than it should.
+- **If your agent never gets through to a host you named,** the result says so, and the command fails. On a Mac, we
+  can't tell that for programs on the same Mac.
+- **On some Linux systems, such as Ubuntu 24.04,** your agent needs the proxy even for programs on the same computer.
+  The usual Python and Node libraries use it for that. Go's and Ruby's don't, and databases can't.
+- **As a last resort, `--network` opens everything.** It doesn't work with `--repeat` and never gives a clean score,
+  because something real may have happened.
+- **What runs at the AI company itself isn't cut off,** such as its own web search, or a remote MCP server that you
+  connected there.
+- **Browsers and some kinds of worker processes don't run while they're cut off.** Python's workers do if you start
+  them with "spawn". On a Mac, and on some Linux systems such as Ubuntu 24.04, servers that your agent starts for
+  itself don't run either.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that
@@ -180,6 +219,10 @@ Wants one. The first try fails before anything is saved.       1      1
 Wants two of the same.                                         2      2
 
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
+
+Your agent could reach the fake desk, and nothing else on the network.
+If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
 
 If your agent acted twice although your own code never tries again, look at the library that makes the
@@ -203,7 +246,8 @@ libraries. Wrap one around the function that books, then test your agent as abov
 
 **If your agent is a Python function,** test it from your own test suite. First install this project
 there, as above. Your function gets `book`, which books one room, and `rooms`, the list of what the
-customer wants. [clients.py](once_or_twice/clients.py) has three examples.
+customer wants. [clients.py](once_or_twice/clients.py) has three examples. Your function runs inside your
+own tests, so nothing cuts it off from the network here.
 
 ```python
 from once_or_twice import check_agent

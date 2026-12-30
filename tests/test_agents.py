@@ -1,6 +1,7 @@
 """Testing someone's own agent."""
 
 import sys
+import tempfile
 from pathlib import Path
 from unittest import TestCase
 
@@ -94,6 +95,15 @@ class Commands(TestCase):
     def test_an_agent_that_is_started_again_after_an_error(self):
         report = check_command(python(CRASHES))
         self.assertEqual([r.verdict for r in report.results], ["acted twice", "acted twice", "right", "right"])
+
+    def test_an_agent_that_stops_even_when_nothing_goes_wrong(self):
+        """Its score would mean nothing, so it's started only once."""
+        with tempfile.TemporaryDirectory() as folder:
+            starts = Path(folder, "starts")
+            books_then_stops = f"open({str(starts)!r}, 'a').write('x')\n{CRASHES}\nraise SystemExit('no email today')"
+            with self.assertRaisesRegex(SystemExit, "nothing went wrong on our side(.|\n)*no email today"):
+                check_command(python(books_then_stops))
+            self.assertEqual(starts.read_text(), "x")
 
     def test_mcp_with_and_without_a_guard(self):
         self.assertEqual(check_command(python(SPEAKS_MCP)).acted_twice, (2, 3))

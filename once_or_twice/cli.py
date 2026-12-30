@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import sys
 
 from . import results
 from .guards import names
 from .runs import GuardProblem
 from .services import all_services
+
+OPEN = """Your agent could reach the whole internet, so something real may have happened. That's why this is no
+clean score. The README explains --allow, which is safer."""
+
+AS_ROOT = "You're running this as root, so your agent can still send mail and schedule jobs on this computer."
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -37,6 +45,20 @@ def main(arguments: list[str] | None = None) -> int:
         default=1,
         metavar="N",
         help="run every case N times, for agents that don't always do the same",
+    )
+    agent.add_argument(
+        "--allow",
+        action="append",
+        default=[],
+        metavar="HOST",
+        help="let your agent reach this host, such as api.openai.com, or localhost:11434 for a model on this computer; "
+        "use it once for each host",
+    )
+    agent.add_argument(
+        "--network",
+        action="store_true",
+        help="as a last resort, let your agent reach everything. Whatever in it still calls a real service then really "
+        "does, so this never gives a clean score",
     )
     agent.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the command that starts your agent")
 
@@ -69,18 +91,42 @@ def _demo(_) -> int:
     from .demo import demo
 
     print(demo())
-    print("\nTest your own agent:  first read the warning in README.md, because the test really starts it")
+    print("\nTest your own agent:  python3 -m once_or_twice agent -- COMMAND")
     print("See the guards:       results/index.html")
     return 0
 
 
 def _agent(options) -> int:
     from .agents import check_command
+    from .cut_off import CutOff
+    from .doorman import HERE, known_as, opened_by, split, your_proxies
 
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
-    report = check_command(command, options.service, options.guard, not options.ignore_keys, options.repeat)
+    if not shutil.which(command[0]):
+        raise SystemExit(f"Can't start {command[0]!r}. It isn't here, or it isn't a program that can be started.")
+    for address in options.allow:
+        try:
+            host, port = split(address)
+        except ValueError:
+            host, port = "", 0
+        if not host or set("/*@[, ") & set(address) or (known_as(host) == HERE and not port):
+            raise SystemExit(f"--allow {address}: name one host, such as api.openai.com, or localhost:11434.")
+        yours = [split(proxy.netloc, 80) for proxy in your_proxies().values()]
+        if {(known_as(host), port) for host, port in yours} & set(opened_by(address)):
+            raise SystemExit(f"--allow {address}: that is your own web proxy, so it would open everything.")
+    if options.network and (options.allow or options.repeat > 1):
+        raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")
+    if not options.network and hasattr(os, "geteuid") and os.geteuid() == 0:
+        print(AS_ROOT, file=sys.stderr)
+    cut_off = None if options.network else CutOff(options.allow)
+    report = check_command(
+        command, options.service, options.guard, not options.ignore_keys, options.repeat, cut_off=cut_off
+    )
+    if options.network:
+        report.in_doubt = True
+        report.reach = OPEN
     print(report)
     return 0 if report.all_right else 1
 

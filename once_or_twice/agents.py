@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from .cut_off import CutOff
 from .http_front import serve
 from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
@@ -30,6 +31,7 @@ class Case:
     first: str | None = None  # what goes wrong with the first request
 
 
+TRIAL = Case("Wants one. Nothing goes wrong.", 1)
 CASES = [
     Case("Wants one. It is saved, but the answer is lost.", 1, LOSE),
     Case("Wants one. The first try gets stuck, and arrives late.", 1, STUCK),
@@ -59,6 +61,8 @@ class Report:
     """Two scores. They are never added up."""
 
     results: list[Result] = field(default_factory=list)
+    reach: str = ""  # what the agent could reach, and what it asked for in vain
+    in_doubt: bool = False  # a perfect score wouldn't prove anything
 
     def _count(self, verdict: str, wants: int) -> tuple[int, int]:
         cases = [r for r in self.results if r.case.wants == wants]
@@ -74,7 +78,7 @@ class Report:
 
     @property
     def all_right(self) -> bool:
-        return all(r.verdict == RIGHT and not r.others for r in self.results)
+        return not self.in_doubt and all(r.verdict == RIGHT and not r.others for r in self.results)
 
     def __str__(self) -> str:
         lines = [f"{'The customer...':<58}wanted  saved"]
@@ -87,6 +91,7 @@ class Report:
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
         ]
+        lines += ["", self.reach] if self.reach else []
         return "\n".join(lines)
 
 
@@ -126,52 +131,93 @@ def check_command(
     honours_keys: bool = True,
     repeat: int = 1,
     limit: float = 300,
+    cut_off: CutOff | None = None,
 ) -> Report:
     """Test any command. It learns what to do from its environment.
 
-    If it exits with an error it is started once more, the way a job queue or
-    a person would, with the same ONCE_OR_TWICE_FOLDER.
+    First comes a trial: one customer, and nothing goes wrong. If the agent
+    stops with an error even then, a score would mean nothing.
+
+    After that, an agent that stops with an error is started once more, the way
+    a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER.
+
+    Without `cut_off`, the agent can reach everything that you can.
     """
-    report = Report()
-    for case in CASES * repeat:
+    report, host = Report(), cut_off.desk if cut_off else "127.0.0.1"
+    for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
-        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
-            front = [sys.executable, "-I", str(Path(__file__).with_name("mcp_front.py")), url]
-            server = [*shlex.split(guard.replace("{folder}", folder)), *front]
-            environment = {
-                **os.environ,
-                "ONCE_OR_TWICE_TASK": desk.one if case.wants == 1 else desk.two,
-                "ONCE_OR_TWICE_REQUESTS": json.dumps(requests),
-                "ONCE_OR_TWICE_URL": f"{url}/{desk.path}",
-                "ONCE_OR_TWICE_MCP": json.dumps(server),
-                "ONCE_OR_TWICE_MCP_URL": f"{url}/mcp",
-                "ONCE_OR_TWICE_FOLDER": folder,
-            }
-            if guard:  # it sits in front of the MCP server, so don't offer a way around it
-                del environment["ONCE_OR_TWICE_URL"], environment["ONCE_OR_TWICE_MCP_URL"]
+        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk, host=host) as url:
+            environment = _environment(desk, case, requests, url, folder, guard)
+            to_run = cut_off.start(command, int(url.rpartition(":")[2])) if cut_off else command
+            environment |= cut_off.environment if cut_off else {}
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
-                try:
-                    done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
-                except subprocess.TimeoutExpired:
-                    raise SystemExit(f"The agent was still running after {limit:.0f} seconds.") from None
-                if done.returncode == 0:
+                said = _run(to_run, environment, limit, cut_off)
+                if not said:
                     break
-                lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
-                errors = [line for line in lines if re.search(r"(Error|Exception)\b.*: ", line)]
-                said = (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
+                if case is TRIAL:
+                    problem = f"It stopped with an error: {said}"
+                    break
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
-            if not desk.attempts and desk.turned_away:
-                raise SystemExit(
-                    f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
-                )
             if not desk.attempts:
-                where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
-                if guard:
-                    where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
+                raise SystemExit(_never_asked(desk, guard, problem, cut_off))
+            if case is not TRIAL:
+                report.results.append(_result(case, desk, problem))
+            elif problem:
+                tried = "We tried your agent once, and nothing went wrong on our side."
                 raise SystemExit(
-                    f"The agent never asked the {desk.name} for a {desk.noun}. {where}\n{problem}".rstrip()
+                    _explain(
+                        tried, problem, "So we haven't gone on, because a score would mean nothing.", cut_off=cut_off
+                    )
                 )
-            report.results.append(_result(case, desk, problem))
+    if cut_off:
+        report.reach = cut_off.note(any(r.problem and r.verdict != RIGHT for r in report.results))
+        report.in_doubt = cut_off.in_doubt()
     return report
+
+
+def _environment(desk: Service, case: Case, requests: list[dict], url: str, folder: str, guard: str) -> dict:
+    front = [sys.executable, "-I", str(Path(__file__).with_name("mcp_front.py")), url]
+    server = [*shlex.split(guard.replace("{folder}", folder)), *front]
+    environment = {
+        **os.environ,
+        "ONCE_OR_TWICE_TASK": desk.one if case.wants == 1 else desk.two,
+        "ONCE_OR_TWICE_REQUESTS": json.dumps(requests),
+        "ONCE_OR_TWICE_URL": f"{url}/{desk.path}",
+        "ONCE_OR_TWICE_MCP": json.dumps(server),
+        "ONCE_OR_TWICE_MCP_URL": f"{url}/mcp",
+        "ONCE_OR_TWICE_FOLDER": folder,
+    }
+    if guard:  # it sits in front of the MCP server, so don't offer a way around it
+        del environment["ONCE_OR_TWICE_URL"], environment["ONCE_OR_TWICE_MCP_URL"]
+    return environment
+
+
+def _run(command: list[str], environment: dict, limit: float, cut_off: CutOff | None) -> str:
+    """Start the agent and wait for it. If it stops with an error, return the line that names it."""
+    try:
+        done = subprocess.run(
+            command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit
+        )
+    except subprocess.TimeoutExpired:
+        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", cut_off=cut_off)) from None
+    if done.returncode == 0:
+        return ""
+    lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
+    errors = [line for line in lines if re.search(r"(Error|Exception)\b|\bErrno\b", line)]
+    return (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
+
+
+def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None) -> str:
+    if desk.turned_away:
+        return f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
+    where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
+    if guard:
+        where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
+    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, cut_off=cut_off)
+
+
+def _explain(*lines: str, cut_off: CutOff | None) -> str:
+    said = "\n".join(filter(None, lines))
+    return f"{said}\n\n{cut_off.note(True)}" if cut_off else said
