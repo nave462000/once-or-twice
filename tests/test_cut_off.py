@@ -12,10 +12,8 @@ from pathlib import Path
 from unittest import TestCase, mock, skipUnless
 
 from once_or_twice import cli, cut_off
-from once_or_twice.http_front import serve
-from once_or_twice.services.booking import BookingDesk
 
-from .support import can_cut_off
+from .support import can_cut_off, ways_to_cut_off
 
 ROOT = Path(__file__).parent.parent
 
@@ -126,36 +124,41 @@ class RealWorld:
     def addresses(self):
         return [str(self.tcp.getsockname()[1]), str(self.udp.getsockname()[1]), self.door]
 
-    def try_with(self, code, *options):
+    def try_with(self, code, *options, way=(sys.executable, "-m", "once_or_twice")):
         """Test this agent the way anyone would, from the command line."""
         agent = [sys.executable, "-c", code, *self.addresses]
-        command = [sys.executable, "-m", "once_or_twice", "agent", *options, "--", *agent]
+        command = [*way, "agent", *options, "--", *agent]
         return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60)
 
 
 @skipUnless(can_cut_off(), "this computer can't cut a program off")
 class CutOff(TestCase):
+    def in_every_way(self):
+        for name, way in ways_to_cut_off().items():
+            with self.subTest(name), RealWorld() as world:
+                yield way, world
+
     def test_an_agent_that_nobody_rewired_reaches_nothing(self):
-        with RealWorld() as world:
-            done = world.try_with(UNTOUCHED)
+        for way, world in self.in_every_way():
+            done = world.try_with(UNTOUCHED, way=way)
             self.assertEqual(world.visitors(), [])
-        self.assertIn("never asked the booking desk", done.stderr)
-        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
+            self.assertIn("never asked the booking desk", done.stderr)
+            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
 
     def test_a_half_rewired_agent_reaches_only_the_desk(self):
-        with RealWorld() as world:
-            done = world.try_with(HALF_REWIRED)
+        for way, world in self.in_every_way():
+            done = world.try_with(HALF_REWIRED, way=way)
             self.assertEqual(world.visitors(), [])
-        self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
+            self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
 
     def test_one_real_email_is_stopped_and_explained(self):
-        with RealWorld() as world:
-            done = world.try_with(ONE_REAL_EMAIL)
+        for way, world in self.in_every_way():
+            done = world.try_with(ONE_REAL_EMAIL, way=way)
             self.assertEqual(world.visitors(), [])
-        self.assertIn("nothing went wrong on our side", done.stderr)
-        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
-        self.assertNotIn("Acted twice", done.stdout)
+            self.assertIn("nothing went wrong on our side", done.stderr)
+            self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
+            self.assertNotIn("Acted twice", done.stdout)
 
     @skipUnless(sys.platform == "darwin", "only for a Mac")
     def test_on_a_mac_it_cannot_ask_another_app(self):
@@ -175,19 +178,6 @@ class CutOff(TestCase):
             self.assertIn("That's why this is no\nclean score", done.stdout, done.stderr)
             self.assertEqual(done.returncode, 1)
             self.assertEqual(world.visitors(), ["datagram file", "socket file", "tcp", "udp"])
-
-    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
-    def test_the_second_way_on_linux(self):
-        """The command only uses it where the first way isn't allowed, so try it by itself too."""
-        if cut_off._landlock_version() < 4:
-            self.skipTest("this Linux is too old for it")
-        desk = BookingDesk()
-        with RealWorld() as world, serve(desk) as url:
-            agent = [sys.executable, "-c", HALF_REWIRED, *world.addresses]
-            environment = {**os.environ, "ONCE_OR_TWICE_URL": f"{url}/bookings"}
-            command = [sys.executable, "-I", cut_off.__file__, url.rpartition(":")[2], *agent]
-            subprocess.run(command, env=environment, check=True, timeout=30)
-            self.assertEqual((world.visitors(), len(desk.saved)), ([], 1))
 
     def test_an_agent_that_carries_on_gets_a_warning_with_its_score(self):
         """Without its model this one never tries again. With it, it might. So a clean score proves nothing yet."""
