@@ -182,6 +182,46 @@ sys.stdout.flush(); sys.stdout.buffer.write(b"\\xfc\\n"); print("bye", file=sys.
         )
         self.assertNotIn("nothing saved", report, "that line was right")
 
+    def test_your_own_java_options_stay(self):
+        with mock.patch.dict(os.environ, JAVA_TOOL_OPTIONS="-Xmx1g"):
+            options = agents._for_temporary_files("/tmp/x")["JAVA_TOOL_OPTIONS"]
+        self.assertEqual(options, '-Xmx1g "-Djava.io.tmpdir=/tmp/x"')
+
+    def test_a_notice_that_we_cause_is_not_the_error(self):
+        """Java prints it when we tell it where to keep temporary files."""
+        java = "import sys; print('no room'); sys.exit('Picked up JAVA_TOOL_OPTIONS: \"-Djava.io.tmpdir=/tmp/x\"')"
+        with self.assertRaisesRegex(SystemExit, "error: exit code 1\nThe last lines it printed:\n    no room$"):
+            check_command(python(java))
+
+    def test_lines_that_say_that_something_was_missed(self):
+        real = """PermissionError: [Errno 13] Permission denied: '/home/ada/ids.json'
+Error: EACCES: permission denied, open '/home/ada/ids.json'
+could not save: EACCES
+touch: /Users/ada/ids.json: Operation not permitted
+java.nio.file.AccessDeniedException: /home/ada/ids.json
+Unhandled exception. System.UnauthorizedAccessException: Access to the path '/home/ada/ids.json' is denied.
+sqlite3.OperationalError: attempt to write a readonly database
+sqlite3.OperationalError: unable to open database file
+mv: cannot move 'a' to 'b': Read-only file system
+OSError: [Errno 18] Invalid cross-device link: 'a' -> 'b'
+socket.gaierror: [Errno -3] Temporary failure in name resolution
+socket.gaierror: [Errno -2] Name or service not known
+socket.gaierror: [Errno 8] nodename nor servname provided, or not known
+Error: getaddrinfo ENOTFOUND smtp.example.com
+curl: (6) Could not resolve host: api.example.com
+Error: connect ENETUNREACH 203.0.113.5:587"""
+        harmless = """You have read-only database access to the hotel's room list.
+Tools: search_docs (read-only file access), book_room
+INFO name resolution took 2 ms, and cross-device tracking is off
+DEBUG will try again on ECONNRESET, ENOTFOUND, ETIMEDOUT, EAI_AGAIN
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionRefusedError: [Errno 111] Connection refused"""
+        self.assertEqual(agents._missed(real.splitlines()), real.splitlines())
+        self.assertEqual(agents._missed(harmless.splitlines()), [])
+        (part,) = agents._missed([f"{'x' * 500} Permission denied: '/home/ada/ids.json' {'y' * 500}"])
+        self.assertRegex(part, "^x+ Permission denied: '/home/ada/ids.json' y+$")
+        self.assertEqual(len(part), 160)
+
     def test_ids_of_every_kind(self):
         def booked_with(*keys):
             desk = BookingDesk()

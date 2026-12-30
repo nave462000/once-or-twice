@@ -129,14 +129,26 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk and the
 hosts you name, but nothing else. If your computer can't do that, the test stops before it starts your agent.
 
-**Files are not cut off.** Your agent can still change them, and other programs may act on them, now or later: a
-job queue, an outbox, a scheduled job, a synced folder. So test a copy that has files of its own, and don't run
-the test as root.
+**Test a copy of your agent, and start the test in its folder.** That's the only place where your agent can write
+files then, apart from folders of the test's own, caches, `/dev` and, on a Mac, its folder for temporary files.
+Otherwise it could still fill a job queue or an outbox, and another program would do the rest. If your agent has to
+write somewhere else, let your copy use a folder inside its own. `--write FOLDER` opens another one, but only use it if
+nothing real can come of that.
 
-Run the test from the project's folder. To run it from anywhere, such as your agent's own folder, first
-install it with `pip install git+https://github.com/nave462000/once-or-twice`.
+If your agent prints an error such as "Permission denied", the result shows you that line. If it stays quiet, or
+doesn't say why, we can't notice, and the score can be wrong.
 
-In that copy, make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
+It can still read other files. On Linux, it can also change their times and permissions, and a few programs act on
+that. Older Linux systems can do less. Before version 5.13, the test can't limit files at all. Before 5.19, your agent
+can't move a file from one folder to another, and before 6.2, it can still empty files elsewhere. The result tells you
+when that's the case.
+
+To start the test in any folder, use [uv](https://docs.astral.sh/uv/):
+`uvx --from git+https://github.com/nave462000/once-or-twice once-or-twice agent -- COMMAND`. The examples below run in
+this project's own folder, where you don't need to install anything.
+
+In your copy, make your agent book at our fake booking desk instead of your real service. When the test starts your
+agent, it puts what the agent needs in these environment variables:
 
 | Variable | What is in it |
 |---|---|
@@ -186,6 +198,7 @@ Wants two of the same.                                         2      2
 Acted twice: 2 of 3    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
+It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
 If it needs anything else, such as an AI model or a database,
 this may not be how it really behaves. The README explains what to do.
 ```
@@ -250,6 +263,7 @@ Wants two of the same.                                         2      2
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
+It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
 If it needs anything else, such as an AI model or a database,
 this may not be how it really behaves. The README explains what to do.
 ```
@@ -273,9 +287,9 @@ python3 -m once_or_twice agent \
 [replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) are also Python
 libraries. Wrap one around the function that books, then test your agent as above, with `--ignore-keys`.
 
-**If your agent is a Python function,** test it from your own test suite. First install this project
-there, as above. Your function gets `book`, which books one room, and `rooms`, the list of what the
-customer wants. [clients.py](once_or_twice/clients.py) has three examples. Your function runs inside your
+**If your agent is a Python function,** test it from your own test suite. First install this project there, with
+`pip install git+https://github.com/nave462000/once-or-twice`. Your function gets `book`, which books one room, and
+`rooms`, the list of what the customer wants. [clients.py](once_or_twice/clients.py) has three examples. Your function runs inside your
 own tests, so nothing cuts it off from the network here.
 
 ```python

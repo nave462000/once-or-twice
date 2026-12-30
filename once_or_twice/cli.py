@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sys
+from pathlib import Path
 
 from . import results
 from .guards import names
@@ -17,6 +18,9 @@ OPEN = """Your agent could reach the whole internet, so something real may have 
 clean score. The README explains --allow, which is safer."""
 
 AS_ROOT = "You're running this as root, so your agent can still send mail and schedule jobs on this computer."
+
+AT_HOME = """From this folder, your agent could change every file in your home folder. So start this in the folder with the
+copy of your agent. If you are sure, add --write . before the --."""
 
 SHARE = "https://github.com/nave462000/once-or-twice/issues/new?template=result.yml"
 
@@ -55,6 +59,14 @@ def main(arguments: list[str] | None = None) -> int:
         metavar="HOST",
         help="let your agent reach this host, such as api.openai.com, or localhost:11434 for a model on this computer; "
         "use it once for each host",
+    )
+    agent.add_argument(
+        "--write",
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="also let your agent write files in this folder, but only if nothing real can come of it; use it once for "
+        "each folder; the folder where you start the test is always open",
     )
     agent.add_argument(
         "--network",
@@ -118,11 +130,19 @@ def _agent(options) -> int:
         yours = [split(proxy.netloc, 80) for proxy in your_proxies().values()]
         if {(known_as(host), port) for host, port in yours} & set(opened_by(address)):
             raise SystemExit(f"--allow {address}: that is your own web proxy, so it would open everything.")
-    if options.network and (options.allow or options.repeat > 1):
-        raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")
-    if not options.network and hasattr(os, "geteuid") and os.geteuid() == 0:
+    for folder in options.write:
+        if not os.path.isdir(os.path.expanduser(folder)):
+            raise SystemExit(f"--write {folder}: name a folder that exists.")
+    if options.network and (options.allow or options.write or options.repeat > 1):
+        what = "--network opens everything, so it can't be used with --allow, --write or --repeat. --allow is safer."
+        raise SystemExit(what)
+    here, home = Path.cwd().resolve(), Path(os.path.expanduser("~")).resolve()
+    named = [os.path.expanduser(folder) for folder in options.write]
+    if not options.network and here in (home, *home.parents) and here not in [Path(one).resolve() for one in named]:
+        raise SystemExit(AT_HOME)
+    cut_off = None if options.network else CutOff(options.allow, named)
+    if cut_off and not cut_off.keeps_files_apart and hasattr(os, "geteuid") and os.geteuid() == 0:
         print(AS_ROOT, file=sys.stderr)
-    cut_off = None if options.network else CutOff(options.allow)
     report = check_command(
         command, options.service, options.guard, not options.ignore_keys, options.repeat, cut_off=cut_off
     )
