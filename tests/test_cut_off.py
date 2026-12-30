@@ -30,7 +30,7 @@ import json, os, socket, subprocess, sys, urllib.request as web
 port, udp_port, door = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 def tcp(): socket.create_connection(("127.0.0.1", port), 3)
 def udp(): socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", udp_port))
-def datagram_file(): socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b"x", door + "2")
+def datagram_file(): socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b"x", door.replace("door", "door2"))
 def socket_file(): socket.socket(socket.AF_UNIX).connect(door)
 def another_program():
     code = f"import socket; socket.create_connection(('127.0.0.1', {port}), 3)"
@@ -67,6 +67,9 @@ class RealWorld:
         here = ("127.0.0.1", 0)
         for one, address in ((self.tcp, here), (self.udp, here), (self.file, self.door), (self.file2, self.door + "2")):
             one.bind(address)
+        for file in (self.door, self.door + "2"):  # as Java and OpenSSH do: the system only knows the old name then
+            os.rename(file, file + ".moved")
+        self.door += ".moved"
         self.tcp.listen()
         self.file.listen()
         self._watch("tcp", lambda: self._hear(self.tcp))
@@ -107,7 +110,7 @@ class RealWorld:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ours:
             ours.sendto(self.OURS, self.udp.getsockname())
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as ours:
-            ours.sendto(self.OURS, self.door + "2")
+            ours.sendto(self.OURS, self.door.replace("door", "door2"))
         for name, event in self.we_came.items():
             if not event.wait(20):
                 raise AssertionError(f"our own visit over {name} got lost")
@@ -136,21 +139,21 @@ class CutOff(TestCase):
             done = world.try_with(UNTOUCHED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("never asked the booking desk", done.stderr)
-        self.assertIn("Your agent could only reach the fake desk", done.stderr)
+        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stderr)
 
     def test_a_half_rewired_agent_reaches_only_the_desk(self):
         with RealWorld() as world:
             done = world.try_with(HALF_REWIRED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("Your agent could only reach the fake desk", done.stdout)
+        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stdout)
 
     def test_one_real_email_is_stopped_and_explained(self):
         with RealWorld() as world:
             done = world.try_with(ONE_REAL_EMAIL)
             self.assertEqual(world.visitors(), [])
         self.assertIn("nothing went wrong on our side", done.stderr)
-        self.assertIn("Your agent could only reach the fake desk", done.stderr)
+        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stderr)
         self.assertNotIn("Acted twice", done.stdout)
 
     def test_with_the_network_it_gets_through(self):
@@ -158,11 +161,11 @@ class CutOff(TestCase):
         with RealWorld() as world:
             done = world.try_with(UNTOUCHED, "--network")
             self.assertEqual(world.visitors(), ["tcp"])
-            self.assertNotIn("could only reach the fake desk", done.stderr)
+            self.assertNotIn("cut off from the network", done.stderr)
             world.try_with(HALF_REWIRED, "--network")
             self.assertEqual(world.visitors(), ["datagram file", "socket file", "tcp", "udp"])
 
-    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.SOCKET_CALL, "only for Linux")
+    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
     def test_the_second_way_on_linux(self):
         """The command only uses it where the first way isn't allowed, so try it by itself too."""
         if cut_off._landlock_version() < 4:
@@ -186,10 +189,9 @@ class CutOff(TestCase):
         self.assertIn("Acted twice: 0 of 3", done.stdout, done.stderr)
         self.assertIn("this may not be how it really behaves", done.stdout)
 
-    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.SOCKET_CALL, "only for Linux")
-    def test_the_second_way_only_allows_plain_tcp(self):
-        if cut_off._landlock_version() < 4:
-            self.skipTest("this Linux is too old for it")
+    @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
+    def test_linux_only_allows_plain_tcp(self):
+        """In both ways. A 0 for the port means that the first way already took care of that."""
         tries = """
 import socket
 for family in ("AF_INET", "AF_INET6", "AF_UNIX", "AF_NETLINK"):
@@ -198,7 +200,7 @@ for family in ("AF_INET", "AF_INET6", "AF_UNIX", "AF_NETLINK"):
         except PermissionError: print(family, kind)
         except OSError: pass
 """
-        command = [sys.executable, "-I", cut_off.__file__, "9", sys.executable, "-c", tries]
+        command = [sys.executable, "-I", cut_off.__file__, "0", sys.executable, "-c", tries]
         refused = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()
         for kind in ("SOCK_DGRAM", "SOCK_RAW"):
             self.assertIn(f"AF_INET {kind}", refused)
@@ -232,15 +234,6 @@ class CannotCutOff(TestCase):
         with mock.patch.object(cut_off, "_own_network", return_value=False):
             with mock.patch.object(cut_off, "_landlock_version", return_value=3):
                 self.assertRaises(SystemExit, cut_off.prepare)
-
-    @skipUnless(sys.platform == "linux", "only for Linux")
-    def test_it_finds_socket_files_that_the_system_does_not_list(self):
-        """Such as the ones that a container shares with this computer."""
-        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
-            with socket.socket(socket.AF_UNIX) as one:
-                one.bind(f"{folder}/door")
-            self.assertNotIn(f"{folder}/door", Path("/proc/net/unix").read_text())
-            self.assertIn(f"{folder}/door".encode(), cut_off._socket_files())
 
     @skipUnless(sys.platform == "linux", "only for Linux")
     def test_a_system_that_lets_us_in_and_then_refuses_the_rest(self):

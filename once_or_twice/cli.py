@@ -90,8 +90,10 @@ def _agent(options) -> int:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
     if not shutil.which(command[0]):
         raise SystemExit(f"There is no program called {command[0]!r} here.")
-    way = None if options.network else prepare()
-    report = check_command(command, options.service, options.guard, not options.ignore_keys, options.repeat, way=way)
+    start = None if options.network else prepare()
+    report = check_command(
+        command, options.service, options.guard, not options.ignore_keys, options.repeat, start=start
+    )
     print(report)
     return 0 if report.all_right else 1
 

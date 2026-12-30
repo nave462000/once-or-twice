@@ -126,9 +126,12 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 ### Test your own agent
 
 **The test really starts your agent,** up to nine times, and more with `--repeat`. So that nothing real gets
-booked, paid or sent, your agent can only reach our fake booking desk: not the internet, and not the other
-programs on your computer. If your computer can't cut it off like that, the test stops before it starts your
-agent. Your agent can still change files, so test a copy of it.
+booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk, but
+not the internet or any other server. If your computer can't do that, the test stops before it starts your agent.
+
+**Files are not cut off.** Your agent can still change them, and other programs may act on them, now or later: a
+job queue, an outbox, a scheduled job, a synced folder. So test a copy that has files of its own, and don't run
+the test as root.
 
 Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
 install it with `pip install git+https://github.com/nave462000/once-or-twice`.
@@ -156,8 +159,8 @@ Wants two of the same.                                         2      2
 
 Acted twice: 2 of 3    Wrongly refused: 0 of 1
 
-Your agent could only reach the fake desk. If it needs anything else, such as an AI model or a database,
-this may not be how it really behaves. The README explains what to do.
+Your agent was cut off from the network, except for the fake desk. If it needs anything else, such as an
+AI model or a database, this may not be how it really behaves. The README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
@@ -181,8 +184,8 @@ An agent that carries on without it may behave differently then, so the result c
   python3 -m once_or_twice agent --network --repeat 10 -- python3 my_agent.py
   ```
 
-On a Mac, and on some Linux systems such as Ubuntu 24.04, your agent can't use local servers of its own during the
-test either, or some kinds of worker processes.
+Browsers and some kinds of worker processes don't run while they're cut off. On a Mac, and on some Linux systems
+such as Ubuntu 24.04, the same goes for servers that your agent starts for itself.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that
@@ -198,8 +201,8 @@ Wants two of the same.                                         2      2
 
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
 
-Your agent could only reach the fake desk. If it needs anything else, such as an AI model or a database,
-this may not be how it really behaves. The README explains what to do.
+Your agent was cut off from the network, except for the fake desk. If it needs anything else, such as an
+AI model or a database, this may not be how it really behaves. The README explains what to do.
 ```
 
 If your agent acted twice although your own code never tries again, look at the library that makes the

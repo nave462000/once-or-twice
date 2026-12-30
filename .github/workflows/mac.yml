@@ -25,6 +25,7 @@ jobs:
             3.9
             3.12
             3.14
+      - run: python3.12 .github/mac_escape.py # temporary
       - run: python3.9 -m unittest
       - run: python3.12 -m unittest
       - run: python3.14 -m unittest

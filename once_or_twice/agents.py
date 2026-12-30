@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .cut_off import Way
+from .cut_off import NOTE, NOTE_IF_IT_STOPPED, Start
 from .http_front import serve
 from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
@@ -61,7 +61,7 @@ class Report:
     """Two scores. They are never added up."""
 
     results: list[Result] = field(default_factory=list)
-    way: Way | None = None  # how the agent was kept away from everything but the fake service
+    cut_off: bool = False  # from the network, except for the fake service
 
     def _count(self, verdict: str, wants: int) -> tuple[int, int]:
         cases = [r for r in self.results if r.case.wants == wants]
@@ -90,8 +90,9 @@ class Report:
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
         ]
-        if self.way:
-            lines += ["", self.way.note(any(r.problem and r.verdict != RIGHT for r in self.results))]
+        if self.cut_off:
+            stopped = any(r.problem and r.verdict != RIGHT for r in self.results)
+            lines += ["", NOTE + (NOTE_IF_IT_STOPPED if stopped else "")]
         return "\n".join(lines)
 
 
@@ -131,7 +132,7 @@ def check_command(
     honours_keys: bool = True,
     repeat: int = 1,
     limit: float = 300,
-    way: Way | None = None,
+    start: Start | None = None,
 ) -> Report:
     """Test any command. It learns what to do from its environment.
 
@@ -139,18 +140,19 @@ def check_command(
     stops with an error even then, a score would mean nothing.
 
     After that, an agent that stops with an error is started once more, the way
-    a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER. `way` can
-    keep it from reaching anything but the fake service; see cut_off.py.
+    a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER.
+
+    Without `start`, the agent can reach everything that you can. See cut_off.py.
     """
-    report = Report(way=way)
+    report = Report(cut_off=start is not None)
     for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
         with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
             environment = _environment(desk, case, requests, url, folder, guard)
-            to_run = way.start(command, int(url.rpartition(":")[2])) if way else command
+            to_run = start(command, int(url.rpartition(":")[2])) if start else command
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
-                said = _run(to_run, environment, limit, way)
+                said = _run(to_run, environment, limit, start)
                 if not said:
                     break
                 if case is TRIAL:
@@ -159,13 +161,13 @@ def check_command(
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
             if not desk.attempts:
-                raise SystemExit(_never_asked(desk, guard, problem, way))
+                raise SystemExit(_never_asked(desk, guard, problem, start))
             if case is not TRIAL:
                 report.results.append(_result(case, desk, problem))
             elif problem:
                 tried = "We tried your agent once, and nothing went wrong on our side."
                 raise SystemExit(
-                    _explain(tried, problem, "So we haven't gone on, because a score would mean nothing.", way=way)
+                    _explain(tried, problem, "So we haven't gone on, because a score would mean nothing.", start=start)
                 )
     return report
 
@@ -187,12 +189,14 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
     return environment
 
 
-def _run(command: list[str], environment: dict, limit: float, way: Way | None) -> str:
+def _run(command: list[str], environment: dict, limit: float, start: Start | None) -> str:
     """Start the agent and wait for it. If it stops with an error, return the line that names it."""
     try:
-        done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
+        done = subprocess.run(
+            command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit
+        )
     except subprocess.TimeoutExpired:
-        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", way=way)) from None
+        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", start=start)) from None
     if done.returncode == 0:
         return ""
     lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
@@ -200,15 +204,15 @@ def _run(command: list[str], environment: dict, limit: float, way: Way | None) -
     return (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
 
 
-def _never_asked(desk: Service, guard: str, problem: str, way: Way | None) -> str:
+def _never_asked(desk: Service, guard: str, problem: str, start: Start | None) -> str:
     if desk.turned_away:
         return f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
     where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
     if guard:
         where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
-    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, way=way)
+    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, start=start)
 
 
-def _explain(*lines: str, way: Way | None) -> str:
+def _explain(*lines: str, start: Start | None) -> str:
     said = "\n".join(filter(None, lines))
-    return f"{said}\n\n{way.note(True)}" if way else said
+    return f"{said}\n\n{NOTE}{NOTE_IF_IT_STOPPED}" if start else said
