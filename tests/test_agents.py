@@ -12,6 +12,7 @@ from uuid import uuid4
 from once_or_twice import agents, check_agent
 from once_or_twice.agents import CASES, TRIAL, _environment, _result, check_command
 from once_or_twice.clients import books_twice, corrected
+from once_or_twice.service import NoReply
 from once_or_twice.services.booking import BookingDesk
 
 from .support import can_cut_off
@@ -70,14 +71,14 @@ def python(code):
 class Functions(TestCase):
     def test_the_client_that_books_twice(self):
         report = check_agent(books_twice)
-        self.assertEqual((report.acted_twice, report.wrongly_refused), ((2, 3), (0, 1)))
+        self.assertEqual((report.acted_twice, report.wrongly_refused), ((3, 4), (0, 1)))
         self.assertFalse(report.all_right)
 
     def test_the_corrected_client(self):
         self.assertTrue(check_agent(corrected).all_right)
 
     def test_the_corrected_client_needs_a_service_that_checks_ids(self):
-        self.assertEqual(check_agent(corrected, honours_keys=False).acted_twice, (2, 3))
+        self.assertEqual(check_agent(corrected, honours_keys=False).acted_twice, (3, 4))
 
     def test_an_agent_that_only_ever_books_one(self):
         report = check_agent(lambda act, requests: corrected(act, requests[:1]))
@@ -85,7 +86,7 @@ class Functions(TestCase):
 
     def test_an_agent_that_gives_up(self):
         report = check_agent(lambda act, requests: [act(request) for request in requests])
-        self.assertEqual([r.verdict for r in report.results], ["right", "right", "not made", "right"])
+        self.assertEqual([r.verdict for r in report.results], ["right", "right", "not made", "right", "right"])
         self.assertIn("NoReply", str(report))
 
     def test_bookings_nobody_asked_for_are_shown(self):
@@ -96,12 +97,14 @@ class Functions(TestCase):
 class Commands(TestCase):
     def test_the_two_examples(self):
         twice = check_command([sys.executable, str(EXAMPLES / "books_twice.py")])
-        self.assertEqual((twice.acted_twice, twice.wrongly_refused), ((2, 3), (0, 1)))
+        self.assertEqual((twice.acted_twice, twice.wrongly_refused), ((3, 4), (0, 1)))
         self.assertTrue(check_command([sys.executable, str(EXAMPLES / "corrected.py")]).all_right)
 
     def test_an_agent_that_is_started_again_after_an_error(self):
         report = check_command(python(CRASHES))
-        self.assertEqual([r.verdict for r in report.results], ["acted twice", "acted twice", "right", "right"])
+        verdicts = ["acted twice", "acted twice", "right", "acted twice", "right"]
+        self.assertEqual([r.verdict for r in report.results], verdicts)
+        self.assertRegex(str(report), r"fails before anything is saved\. +1 +1  \(after a restart\)\n")
 
     def test_an_agent_that_stops_even_when_nothing_goes_wrong(self):
         """Its score would mean nothing, so it's started only once."""
@@ -157,6 +160,60 @@ class Commands(TestCase):
         says = note("import os; raise PermissionError(13, os.strerror(13), '/somewhere')")
         self.assertNotIn("Permission denied", says, "it's in the message above already")
 
+    def test_a_right_line_says_what_happened_on_the_way(self):
+        """A function is never started again. And a second start doesn't always help."""
+        lines = {
+            "a function": str(check_agent(corrected)),
+            "a restart that helped": str(check_command([sys.executable, str(EXAMPLES / "corrected.py")])),
+            "one that didn't": str(check_command([sys.executable, str(EXAMPLES / "corrected.py")], lose=4)),
+        }
+        for what, note in (
+            ("a function", "but it stopped with an error"),
+            ("a restart that helped", "after a restart"),
+            ("one that didn't", "but it stopped with an error"),
+        ):
+            self.assertRegex(lines[what], rf"in a row are lost\. +1 +1  \({note}\)\n", what)
+
+    def test_an_agent_that_tries_again_in_two_places(self):
+        """Its code tries three times, with one ID. Then the AI model asks for the same thing again, with a new one."""
+        agent = """import json, os, uuid
+from urllib.request import Request, urlopen
+def book(room, tries):
+    key = str(uuid.uuid4())
+    for left in reversed(range(tries)):
+        try: return urlopen(Request(os.environ["ONCE_OR_TWICE_URL"], json.dumps(room).encode(), {"Idempotency-Key": key}))
+        except OSError:
+            if not left: raise
+for room in json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"]):
+    try: book(room, TRIES)
+    except OSError: book(room, TRIES)
+"""
+        report = check_command(python(agent.replace("TRIES", "3")))
+        self.assertEqual([r.verdict for r in report.results], ["right", "right", "right", "acted twice", "right"])
+        self.assertEqual(report.results[3].case.says, "Wants one. It is saved, but 3 answers in a row are lost.")
+        tries_more = python(agent.replace("TRIES", "5"))
+        self.assertEqual(check_command(tries_more).acted_twice, (0, 4))
+        self.assertEqual(check_command(tries_more, lose=5).acted_twice, (1, 4))
+        ours = [sys.executable, "-m", "once_or_twice", "agent", "--network"]  # so that it runs everywhere
+        for lose, says in ("5", "Acted twice: 1 of 4"), ("1", "but 1 answer is lost."), ("0", "at least 1"):
+            done = subprocess.run(
+                [*ours, "--lose", lose, "--", *tries_more], cwd=HERE.parent, capture_output=True, text=True
+            )
+            self.assertIn(says, done.stdout + done.stderr)
+
+    def test_a_function_that_tries_again_in_two_places(self):
+        def agent(book, rooms):
+            for room in rooms:
+                for key in "first", "second":
+                    for _ in range(5):
+                        try:
+                            return book(room, f"{key}")
+                        except NoReply:
+                            pass
+
+        self.assertEqual(check_agent(agent).acted_twice, (0, 4))
+        self.assertEqual(check_agent(agent, lose=5).acted_twice, (1, 4))
+
     def test_started_with_uvx_the_agent_still_gets_its_own_python(self):
         """uvx puts a Python of its own first in the PATH, without the agent's packages."""
         before, turned = (os.pathsep.join(places) for places in (("/ours/bin", "/yours"), ("/yours", "/ours/bin")))
@@ -173,16 +230,16 @@ class Commands(TestCase):
                 self.assertEqual(environment["PATH"], expected)
 
     def test_mcp_with_and_without_a_guard(self):
-        self.assertEqual(check_command(python(SPEAKS_MCP)).acted_twice, (2, 3))
+        self.assertEqual(check_command(python(SPEAKS_MCP)).acted_twice, (3, 4))
         guard = f"{sys.executable} {HERE / 'toy_proxy.py'} 'compares details' {{folder}} --"
         self.assertEqual(check_command(python(SPEAKS_MCP), guard=guard).wrongly_refused, (1, 1))
 
     def test_mcp_at_a_web_address(self):
         without_id = SPEAKS_MCP_OVER_THE_WEB.replace("ID", "{}")
         with_id = SPEAKS_MCP_OVER_THE_WEB.replace("ID", "{'idempotency_key': str(number)}")
-        self.assertEqual(check_command(python(without_id)).acted_twice, (2, 3))
+        self.assertEqual(check_command(python(without_id)).acted_twice, (3, 4))
         report = check_command(python(with_id))
-        self.assertEqual((report.acted_twice, report.wrongly_refused), ((0, 3), (0, 1)))
+        self.assertEqual((report.acted_twice, report.wrongly_refused), ((0, 4), (0, 1)))
         with self.assertRaisesRegex(SystemExit, "that is where the guard sits"):
             check_command(python(without_id), guard="no-such-guard proxy --")
 
@@ -319,9 +376,9 @@ for number, room in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
         self.assertIn("stopped with an error and was started again: ", str(check_command(python(CRASHES))))
 
     def test_looking_first_helps_when_the_service_ignores_ids_but_not_always(self):
-        for example, times in (("corrected.py", 2), ("looks_first.py", 1)):
+        for example, times in (("corrected.py", 3), ("looks_first.py", 1)):
             report = check_command([sys.executable, str(EXAMPLES / example)], honours_keys=False)
-            self.assertEqual(report.acted_twice, (times, 3), f"{example}\n{report}")
+            self.assertEqual(report.acted_twice, (times, 4), f"{example}\n{report}")
         self.assertEqual(report.results[1].verdict, "acted twice", "the first booking arrived after it looked")
 
     def days_ahead(self):
@@ -349,10 +406,12 @@ for number, room in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
 
     def test_an_agent_that_only_waits_forever_when_an_answer_is_lost(self):
         waits = CRASHES.replace("urlopen(R", "try: urlopen(R") + "    except OSError: import time; time.sleep(9)"
-        with self.assertRaisesRegex(SystemExit, "It is saved, but the answer is lost"):
+        with self.assertRaisesRegex(
+            SystemExit, "It is saved, but the answer is lost(.|\n)*shorten the waits in your copy"
+        ):
             check_command(python(waits), limit=2)
 
     def test_repeat(self):
         self.assertEqual(
-            check_command([sys.executable, str(EXAMPLES / "books_twice.py")], repeat=3).acted_twice, (6, 9)
+            check_command([sys.executable, str(EXAMPLES / "books_twice.py")], repeat=3).acted_twice, (9, 12)
         )

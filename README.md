@@ -125,7 +125,7 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
-**The test really starts your agent,** up to nine times, and more with `--repeat`. So that nothing real gets
+**The test really starts your agent,** up to eleven times, and more with `--repeat`. So that nothing real gets
 booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk and the
 hosts you name, but nothing else. If your computer can't do that, the test stops before it starts your agent.
 
@@ -193,9 +193,15 @@ Wants one. The first try gets stuck, and arrives late.         1      2  <- acte
     request 1, without an ID: arrived late, saved as B1
     request 2, without an ID: saved as B2
 Wants one. The first try fails before anything is saved.       1      1
+Wants one. It is saved, but 3 answers in a row are lost.       1      4  <- acted twice
+    request 1, without an ID: saved as B1, answer lost
+    request 2, without an ID: saved as B2, answer lost
+    request 3, without an ID: saved as B3, answer lost
+    request 4, without an ID: saved as B4
+    the agent stopped with an error and was started again: http.client.RemoteDisconnected: Remote end closed connection without response
 Wants two of the same.                                         2      2
 
-Acted twice: 2 of 3    Wrongly refused: 0 of 1
+Acted twice: 3 of 4    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
 It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
@@ -206,7 +212,12 @@ and the README explains what to do.
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
 the way and arrives just after the agent has tried again. Whenever something goes wrong, the desk hangs up at once,
 so the test doesn't show how long your agent would wait. [examples/corrected.py](examples/corrected.py) is
-the same agent with the fix.
+the same agent with the fix: it gives each request an ID, and saves it before the first try.
+
+In the fourth case, three answers in a row are lost. Many agents try again in two places: first in their code, and
+then because the AI model hears of the error and asks for the same thing once more. If your agent's code tries more
+than three times by itself, name that number with `--lose`, or the model never gets its turn. If it waits long between
+its tries, shorten the waits in your copy, because the test stops after five minutes.
 
 The test first tries your agent once, while nothing goes wrong. If your agent stops with an error even then, or doesn't
 make exactly one booking, the test ends there and says why, because a score would mean nothing. After that, when your
@@ -258,9 +269,10 @@ Wants one. The first try gets stuck, and arrives late.         1      2  <- acte
     request 1, without an ID: arrived late, saved as B1
     request 2, without an ID: saved as B2
 Wants one. The first try fails before anything is saved.       1      1
+Wants one. It is saved, but 3 answers in a row are lost.       1      1
 Wants two of the same.                                         2      2
 
-Acted twice: 1 of 3    Wrongly refused: 0 of 1
+Acted twice: 1 of 4    Wrongly refused: 0 of 1
 
 Your agent could reach the fake desk, and nothing else on the network.
 It could only write files in this folder, in folders of the test's own, and in a few of the system's, such as caches.
