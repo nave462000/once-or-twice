@@ -1,0 +1,36 @@
+name: My agent's result
+description: Show others how your agent did, whether it went well or not
+title: "Result: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Your result helps others to judge their own agent.
+
+        **Everyone can read this, and see your GitHub name.** Please leave out company names, customers' details and keys.
+  - type: textarea
+    id: result
+    attributes:
+      label: What did the test print?
+      description: >-
+        Paste the text from "The customer..." on. Read it first: it can have your IDs, error messages and web addresses
+        in it. Replace what others shouldn't see. If you used options, such as --ignore-keys, add them.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: agent
+    attributes:
+      label: What does your agent do, and what is it built with?
+      placeholder: It books meeting rooms. Python, with LangGraph and a calendar service.
+    validations:
+      required: true
+  - type: input
+    id: cost
+    attributes:
+      label: What would it cost you to do that twice, or to turn down someone who wanted two?
+      placeholder: A refund and an apology, about 40 dollars
+  - type: textarea
+    id: more
+    attributes:
+      label: Did you change anything because of it? Did anything about the test get in your way?

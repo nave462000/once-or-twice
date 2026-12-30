@@ -1,6 +1,8 @@
 """What we tell readers has to be what the code does."""
 
+import contextlib
 import copy
+import io
 import json
 import os
 import re
@@ -13,7 +15,7 @@ from pathlib import Path
 from unittest import TestCase, mock
 from urllib.request import Request, urlopen
 
-from once_or_twice import page, readme, results
+from once_or_twice import cli, page, readme, results
 from once_or_twice.clients import corrected
 from once_or_twice.http_front import serve
 from once_or_twice.service import LOSE, NoReply
@@ -82,6 +84,22 @@ class Readme(TestCase):
             ):
                 with urlopen(request) as said:
                     self.assertEqual((said.status, said.read().decode()), (status, "{" + shown))
+
+    def test_the_link_to_share_a_result(self):
+        """People see it after a test, in a terminal only."""
+
+        class Terminal(io.StringIO):
+            def isatty(self):
+                return True
+
+        test = ["agent", "--network", "--", sys.executable, str(ROOT / "examples/corrected.py")]
+        for screen, automatic, times in ((Terminal(), {}, 1), (Terminal(), {"CI": "true"}, 0), (io.StringIO(), {}, 0)):
+            around = {name: value for name, value in os.environ.items() if name != "CI"}
+            with mock.patch.dict(os.environ, {**around, **automatic}, clear=True), contextlib.redirect_stdout(screen):
+                cli.main(test)
+            self.assertEqual(screen.getvalue().count(cli.SHARE), times)
+        self.assertIn(cli.SHARE, README)
+        self.assertTrue((ROOT / ".github/ISSUE_TEMPLATE" / cli.SHARE.partition("template=")[2]).exists())
 
     def test_the_table_matches_the_results(self):
         self.assertIn(readme.table(results.published()), README, "run readme.table() again")
