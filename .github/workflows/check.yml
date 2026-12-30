@@ -33,10 +33,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
       - run: python3 -c "from once_or_twice import cut_off; raise SystemExit(not cut_off._own_network())"
-      - run: python3 -m unittest tests.test_cut_off
+      - run: python3 -m unittest tests.test_cut_off tests.test_doorman
       - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=1
       - run: sudo python3 -c "from once_or_twice import cut_off; raise SystemExit(not cut_off._own_network())"
-      - run: sudo python3 -m unittest tests.test_cut_off
+      - run: sudo python3 -m unittest tests.test_cut_off tests.test_doorman
   style:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

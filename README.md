@@ -126,8 +126,8 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 ### Test your own agent
 
 **The test really starts your agent,** up to nine times, and more with `--repeat`. So that nothing real gets
-booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk, but
-not the internet or any other server. If your computer can't do that, the test stops before it starts your agent.
+booked, paid or sent, it cuts your agent off from the network: your agent can reach our fake booking desk and the
+hosts you name, but nothing else. If your computer can't do that, the test stops before it starts your agent.
 
 **Files are not cut off.** Your agent can still change them, and other programs may act on them, now or later: a
 job queue, an outbox, a scheduled job, a synced folder. So test a copy that has files of its own, and don't run
@@ -159,8 +159,9 @@ Wants two of the same.                                         2      2
 
 Acted twice: 2 of 3    Wrongly refused: 0 of 1
 
-Your agent was cut off from the network, except for the fake desk. If it needs anything else, such as an
-AI model or a database, this may not be how it really behaves. The README explains what to do.
+Your agent could reach the fake desk, and nothing else on the network.
+If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
 
 "Saved" is what the booking desk really has on record. In the second case, the first request is held up on
@@ -172,20 +173,30 @@ the test ends there and says why, because a score would mean nothing. After that
 an error, the test starts it once more, as a job queue would. The command fails if anything went wrong, so you
 can also use it in your automatic checks.
 
-**If your agent needs something else,** such as an AI model or a database, it can't reach that during the test.
-An agent that carries on without it may behave differently then, so the result can be wrong. You have two choices:
+**If your agent needs something else,** such as its AI model, name it with `--allow`, once for each host.
+Everything else stays out of reach:
 
-- **The safer one is a stand-in** in your copy, such as a function that always gives the same answer.
-- **With `--network`, your agent can reach everything again.** Nothing stops it from calling your real service
-  then, so first take every such call out of the copy. A model doesn't always do the same thing, so also run the
-  test several times:
+```bash
+python3 -m once_or_twice agent --allow api.openai.com --repeat 10 -- python3 my_agent.py
+```
 
-  ```bash
-  python3 -m once_or_twice agent --network --repeat 10 -- python3 my_agent.py
-  ```
+A model on your own computer works the same way: `--allow localhost:11434`. Models don't always do the same
+thing, so `--repeat` runs the test several times.
 
-Browsers and some kinds of worker processes don't run while they're cut off. On a Mac, and on some Linux systems
-such as Ubuntu 24.04, the same goes for servers that your agent starts for itself.
+The result lists every other host that your agent asked for, such as a mail service you had forgotten. Those calls
+were refused, so your agent may have done something else than it normally does. That's why the command then fails,
+even with perfect scores. Give your copy a stand-in for each of them, such as a function that always gives the same
+answer.
+
+Good to know:
+
+- This only works for programs that use the web proxy in the usual environment variables, and most do. Others
+  can't reach the hosts you named, and we can't list what they asked for. As a last resort, `--network` opens
+  everything. It doesn't work with `--repeat` and never gives a clean score, because something real may have happened.
+- What runs at the AI company itself isn't cut off, such as its own web search, or a remote MCP server that you
+  connected there.
+- Browsers and some kinds of worker processes don't run while they're cut off. On a Mac, and on some Linux systems
+  such as Ubuntu 24.04, the same goes for servers that your agent starts for itself.
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
 will ignore them too. The example that looks first then gets everything right except the booking that
@@ -201,8 +212,9 @@ Wants two of the same.                                         2      2
 
 Acted twice: 1 of 3    Wrongly refused: 0 of 1
 
-Your agent was cut off from the network, except for the fake desk. If it needs anything else, such as an
-AI model or a database, this may not be how it really behaves. The README explains what to do.
+Your agent could reach the fake desk, and nothing else on the network.
+If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do.
 ```
 
 If your agent acted twice although your own code never tries again, look at the library that makes the

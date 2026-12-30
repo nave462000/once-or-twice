@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .cut_off import NOTE, NOTE_IF_IT_STOPPED, Start
+from .cut_off import CutOff
 from .http_front import serve
 from .service import FAIL, LOSE, STUCK, Service
 from .services import all_services
@@ -61,7 +61,8 @@ class Report:
     """Two scores. They are never added up."""
 
     results: list[Result] = field(default_factory=list)
-    cut_off: bool = False  # from the network, except for the fake service
+    reach: str = ""  # what the agent could reach, and what it asked for in vain
+    in_doubt: bool = False  # a perfect score wouldn't prove anything
 
     def _count(self, verdict: str, wants: int) -> tuple[int, int]:
         cases = [r for r in self.results if r.case.wants == wants]
@@ -77,7 +78,7 @@ class Report:
 
     @property
     def all_right(self) -> bool:
-        return all(r.verdict == RIGHT and not r.others for r in self.results)
+        return not self.in_doubt and all(r.verdict == RIGHT and not r.others for r in self.results)
 
     def __str__(self) -> str:
         lines = [f"{'The customer...':<58}wanted  saved"]
@@ -90,9 +91,7 @@ class Report:
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
         ]
-        if self.cut_off:
-            stopped = any(r.problem and r.verdict != RIGHT for r in self.results)
-            lines += ["", NOTE + (NOTE_IF_IT_STOPPED if stopped else "")]
+        lines += ["", self.reach] if self.reach else []
         return "\n".join(lines)
 
 
@@ -132,7 +131,7 @@ def check_command(
     honours_keys: bool = True,
     repeat: int = 1,
     limit: float = 300,
-    start: Start | None = None,
+    cut_off: CutOff | None = None,
 ) -> Report:
     """Test any command. It learns what to do from its environment.
 
@@ -142,17 +141,18 @@ def check_command(
     After that, an agent that stops with an error is started once more, the way
     a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER.
 
-    Without `start`, the agent can reach everything that you can. See cut_off.py.
+    Without `cut_off`, the agent can reach everything that you can.
     """
-    report = Report(cut_off=start is not None)
+    report = Report()
     for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
         with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk) as url:
             environment = _environment(desk, case, requests, url, folder, guard)
-            to_run = start(command, int(url.rpartition(":")[2])) if start else command
+            to_run = cut_off.start(command, int(url.rpartition(":")[2])) if cut_off else command
+            environment |= cut_off.environment if cut_off else {}
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
-                said = _run(to_run, environment, limit, start)
+                said = _run(to_run, environment, limit, cut_off)
                 if not said:
                     break
                 if case is TRIAL:
@@ -161,14 +161,19 @@ def check_command(
                 problem = f"the agent stopped with an error and {what_now}: {said}"
             desk.arrive()  # if the agent never tried again
             if not desk.attempts:
-                raise SystemExit(_never_asked(desk, guard, problem, start))
+                raise SystemExit(_never_asked(desk, guard, problem, cut_off))
             if case is not TRIAL:
                 report.results.append(_result(case, desk, problem))
             elif problem:
                 tried = "We tried your agent once, and nothing went wrong on our side."
                 raise SystemExit(
-                    _explain(tried, problem, "So we haven't gone on, because a score would mean nothing.", start=start)
+                    _explain(
+                        tried, problem, "So we haven't gone on, because a score would mean nothing.", cut_off=cut_off
+                    )
                 )
+    if cut_off:
+        report.reach = cut_off.note(any(r.problem and r.verdict != RIGHT for r in report.results))
+        report.in_doubt = bool(cut_off.doorman.refused())
     return report
 
 
@@ -189,14 +194,14 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
     return environment
 
 
-def _run(command: list[str], environment: dict, limit: float, start: Start | None) -> str:
+def _run(command: list[str], environment: dict, limit: float, cut_off: CutOff | None) -> str:
     """Start the agent and wait for it. If it stops with an error, return the line that names it."""
     try:
         done = subprocess.run(
             command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit
         )
     except subprocess.TimeoutExpired:
-        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", start=start)) from None
+        raise SystemExit(_explain(f"The agent was still running after {limit:.0f} seconds.", cut_off=cut_off)) from None
     if done.returncode == 0:
         return ""
     lines = [line.strip(" |+-") for line in done.stderr.splitlines()]
@@ -204,15 +209,15 @@ def _run(command: list[str], environment: dict, limit: float, start: Start | Non
     return (errors or [line for line in lines if line] or [f"exit code {done.returncode}"])[-1]
 
 
-def _never_asked(desk: Service, guard: str, problem: str, start: Start | None) -> str:
+def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None) -> str:
     if desk.turned_away:
         return f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
     where = "It can find the desk in ONCE_OR_TWICE_URL, ONCE_OR_TWICE_MCP or ONCE_OR_TWICE_MCP_URL."
     if guard:
         where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
-    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, start=start)
+    return _explain(f"The agent never asked the {desk.name} for a {desk.noun}. {where}", problem, cut_off=cut_off)
 
 
-def _explain(*lines: str, start: Start | None) -> str:
+def _explain(*lines: str, cut_off: CutOff | None) -> str:
     said = "\n".join(filter(None, lines))
-    return f"{said}\n\n{NOTE}{NOTE_IF_IT_STOPPED}" if start else said
+    return f"{said}\n\n{cut_off.note(True)}" if cut_off else said

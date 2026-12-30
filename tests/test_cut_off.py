@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import suppress
 from pathlib import Path
 from unittest import TestCase, mock, skipUnless
 
@@ -61,7 +62,7 @@ class RealWorld:
     def __enter__(self):
         self.folder = tempfile.TemporaryDirectory()
         self.door = str(Path(self.folder.name, "door"))
-        self.seen, self.we_came = [], {}
+        self.seen, self.we_came, self.over = [], {}, False
         self.tcp, self.udp = socket.socket(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.file, self.file2 = socket.socket(socket.AF_UNIX), socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         here = ("127.0.0.1", 0)
@@ -80,21 +81,20 @@ class RealWorld:
 
     def _hear(self, one):
         visitor, _ = one.accept()
-        with visitor:
+        with visitor, suppress(OSError):  # one that hangs up badly, or never says a word, is a visitor too
+            visitor.settimeout(5)
             return visitor.recv(100)
 
     def _watch(self, name, next_visit):
         self.we_came[name] = threading.Event()
 
         def forever():
-            try:
-                while True:
+            while not self.over:
+                with suppress(OSError):
                     if next_visit() == self.OURS:
                         self.we_came[name].set()
-                    else:
+                    elif not self.over:
                         self.seen.append(name)
-            except OSError:
-                pass  # the test is over
 
         threading.Thread(target=forever, daemon=True).start()
 
@@ -117,6 +117,7 @@ class RealWorld:
         return sorted(set(self.seen))
 
     def __exit__(self, *_):
+        self.over = True
         for one in (self.tcp, self.udp, self.file, self.file2):
             one.close()
         self.folder.cleanup()
@@ -139,30 +140,40 @@ class CutOff(TestCase):
             done = world.try_with(UNTOUCHED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("never asked the booking desk", done.stderr)
-        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stderr)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
 
     def test_a_half_rewired_agent_reaches_only_the_desk(self):
         with RealWorld() as world:
             done = world.try_with(HALF_REWIRED)
             self.assertEqual(world.visitors(), [])
         self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
-        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stdout)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
 
     def test_one_real_email_is_stopped_and_explained(self):
         with RealWorld() as world:
             done = world.try_with(ONE_REAL_EMAIL)
             self.assertEqual(world.visitors(), [])
         self.assertIn("nothing went wrong on our side", done.stderr)
-        self.assertIn("Your agent was cut off from the network, except for the fake desk", done.stderr)
+        self.assertIn("Your agent could reach the fake desk, and nothing else", done.stderr)
         self.assertNotIn("Acted twice", done.stdout)
+
+    @skipUnless(sys.platform == "darwin", "only for a Mac")
+    def test_on_a_mac_it_cannot_ask_another_app(self):
+        """Safari would open the page for it."""
+        command = cut_off.CutOff().start(["open", "-g", "http://127.0.0.1:9/"], 9)
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
     def test_with_the_network_it_gets_through(self):
         """So the two tests above really would notice."""
         with RealWorld() as world:
             done = world.try_with(UNTOUCHED, "--network")
             self.assertEqual(world.visitors(), ["tcp"])
-            self.assertNotIn("cut off from the network", done.stderr)
-            world.try_with(HALF_REWIRED, "--network")
+            done = world.try_with(
+                HALF_REWIRED.replace("open(ask", "open(web.Request(ask.full_url, ask.data, {'Idempotency-Key': 'x'})"),
+                "--network",
+            )
+            self.assertIn("That's why this is no\nclean score", done.stdout, done.stderr)
+            self.assertEqual(done.returncode, 1)
             self.assertEqual(world.visitors(), ["datagram file", "socket file", "tcp", "udp"])
 
     @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
@@ -191,7 +202,7 @@ class CutOff(TestCase):
 
     @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
     def test_linux_only_allows_plain_tcp(self):
-        """In both ways. A 0 for the port means that the first way already took care of that."""
+        """In both ways. "Any" port is for the first way, which has already taken care of that."""
         tries = """
 import socket
 for family in ("AF_INET", "AF_INET6", "AF_UNIX", "AF_NETLINK"):
@@ -200,7 +211,7 @@ for family in ("AF_INET", "AF_INET6", "AF_UNIX", "AF_NETLINK"):
         except PermissionError: print(family, kind)
         except OSError: pass
 """
-        command = [sys.executable, "-I", cut_off.__file__, "0", sys.executable, "-c", tries]
+        command = [sys.executable, "-I", cut_off.__file__, "any", sys.executable, "-c", tries]
         refused = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()
         for kind in ("SOCK_DGRAM", "SOCK_RAW"):
             self.assertIn(f"AF_INET {kind}", refused)
@@ -233,7 +244,7 @@ class CannotCutOff(TestCase):
     def test_a_linux_without_either_way(self):
         with mock.patch.object(cut_off, "_own_network", return_value=False):
             with mock.patch.object(cut_off, "_landlock_version", return_value=3):
-                self.assertRaises(SystemExit, cut_off.prepare)
+                self.assertRaises(SystemExit, cut_off.CutOff)
 
     @skipUnless(sys.platform == "linux", "only for Linux")
     def test_a_system_that_lets_us_in_and_then_refuses_the_rest(self):
@@ -247,4 +258,4 @@ class CannotCutOff(TestCase):
     def test_then_the_agent_is_not_started(self):
         with mock.patch.object(cut_off.sys, "platform", "something else"):
             with self.assertRaisesRegex(SystemExit, "we haven't started it(.|\n)*add --network"):
-                cut_off.prepare()
+                cut_off.CutOff()

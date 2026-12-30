@@ -1,19 +1,20 @@
-"""Cuts the agent under test off from the network, except for our fake service.
+"""Cuts the agent under test off from the network, except for our fake service and the hosts you name.
 
 The test really starts your agent. If some part of it still calls a real
 service, that call has to fail. This is a safety net for agents that were only
 half rewired, not a prison for hostile ones.
 
     Linux, if it lets us   the test moves into a network of its own, with nothing else in it
-    Linux, if it doesn't   the agent may connect to our port, and to no other
+    Linux, if it doesn't   the agent may connect to a few ports, and to no others
     Mac                    the same, with the Mac's own sandbox
     Anywhere else          we don't start the agent
 
-Programs on one computer also talk through socket files, which Docker, SSH and
-databases use. So the agent can't use those at all. Files are not cut off: other
-programs may still act on what the agent writes.
+For the hosts you name, see doorman.py. Programs on one computer also talk
+through socket files, which Docker, SSH and databases use. So the agent can't use
+those at all. Files are not cut off: other programs may still act on what the
+agent writes.
 
-    python -I cut_off.py PORT COMMAND...    give up everything but this port, then become COMMAND
+    python -I cut_off.py PORTS COMMAND...   give up everything but these ports, then become COMMAND
     python -I cut_off.py scout              try the first way, in a process that doesn't matter
 """
 
@@ -28,31 +29,63 @@ import struct
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable
 
-Start = Callable[[list, int], list]  # a command and the port it may use -> what to run instead
-
-NOTE = """Your agent was cut off from the network, except for the fake desk. If it needs anything else, such as an
-AI model or a database, this may not be how it really behaves. The README explains what to do."""
-
-NOTE_IF_IT_STOPPED = """
-Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."""
+if __name__ != "__main__":  # started by itself, it needs nothing else from the project
+    from .doorman import Doorman
 
 CANNOT = """This computer can't cut your agent off from the network, so we haven't started it. Anything it books,
 pays or sends could be real.
 
 If you are sure that it can only reach the fake desk, add --network before the -- and run it again."""
 
+NEEDS_MORE = """If it needs anything else, such as an AI model or a database,
+this may not be how it really behaves. The README explains what to do."""
 
-def prepare() -> Start:
-    """Choose a way that works here. On Linux this may move the whole process, so call it before starting threads."""
-    if sys.platform == "linux" and platform.machine() in NUMBERS:
-        alone = _own_network()
-        if alone or _landlock_version() >= 4:
-            return lambda command, port: [sys.executable, "-I", __file__, "0" if alone else str(port), *command]
-    if sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
-        return lambda command, port: ["/usr/bin/sandbox-exec", "-p", MAC.format(port=port), *command]
-    raise SystemExit(CANNOT)
+IT_STOPPED = """
+Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."""
+
+
+class CutOff:
+    """On Linux this may move the whole process into another network, so make one before you start any threads."""
+
+    def __init__(self, allow: list[str] | None = None):
+        self.doorman = Doorman(allow or [])  # first, because it has to stay outside
+        alone, self.wrap = False, self._on_linux
+        if sys.platform == "linux" and platform.machine() in NUMBERS:
+            alone = _own_network()
+            if not alone and _landlock_version() < 4:
+                raise SystemExit(CANNOT)
+        elif sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
+            self.wrap = self._on_a_mac
+        else:
+            raise SystemExit(CANNOT)
+        self.alone = alone
+        self.ports = self.doorman.open_doors(alone)
+        self.environment = self.doorman.environment
+
+    def start(self, command: list[str], port: int) -> list[str]:
+        """What to run instead of the command, so that it can also reach the fake service at this port."""
+        return self.wrap(command, [port, *self.ports])
+
+    def _on_linux(self, command: list[str], ports: list[int]) -> list[str]:
+        return [sys.executable, "-I", __file__, "any" if self.alone else ",".join(map(str, ports)), *command]
+
+    def _on_a_mac(self, command: list[str], ports: list[int]) -> list[str]:
+        rules = MAC.format(ports=" ".join(f'(remote ip "localhost:{port}")' for port in ports))
+        return ["/usr/bin/sandbox-exec", "-p", rules, *command]
+
+    def note(self, stopped: bool) -> str:
+        """For the reader: what the agent could reach, and what it asked for in vain."""
+        reach = "Your agent could reach " + " and ".join(["the fake desk", *self.doorman.allow])
+        asked = "\n".join(f"    {host} ({n} time{'s' * (n > 1)})" for host, n in self.doorman.refused().items())
+        if asked:
+            says = f"""{reach}. It also asked for these, and was refused:
+{asked}
+So this may not be how it really behaves, and it's no clean score. Give your agent a stand-in for each,
+or use --allow for a host that it may really reach. The README explains both."""
+        else:
+            says = f"{reach}, and nothing else on the network.\n{NEEDS_MORE}"
+        return says + (IT_STOPPED if stopped else "")
 
 
 def _libc() -> ctypes.CDLL:
@@ -97,7 +130,7 @@ def _enter_own_network() -> None:
         fcntl.ioctl(any_socket, SET_INTERFACE_FLAGS, struct.pack("16sh22x", b"lo", UP))
 
 
-# One port, if we can't have that. See landlock(7).
+# A few ports, if we can't have that. See landlock(7).
 CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446
 OPEN_A_SERVER, CONNECT, RULE_FOR_A_PORT = 1, 2, 2
 
@@ -106,11 +139,11 @@ def _landlock_version() -> int:
     return _libc().syscall(CREATE_RULESET, None, 0, 1)
 
 
-def _only_connect_to(port: int) -> None:
-    libc = _libc()
-    handled, allowed = struct.pack("QQ", 0, OPEN_A_SERVER | CONNECT), struct.pack("=QQ", CONNECT, port)
+def _only_connect_to(ports: list[int]) -> None:
+    libc, handled = _libc(), struct.pack("QQ", 0, OPEN_A_SERVER | CONNECT)
     rules = _check(libc.syscall(CREATE_RULESET, handled, len(handled), 0))
-    _check(libc.syscall(ADD_RULE, rules, RULE_FOR_A_PORT, allowed, 0))
+    for port in ports:
+        _check(libc.syscall(ADD_RULE, rules, RULE_FOR_A_PORT, struct.pack("=QQ", CONNECT, port), 0))
     _check(libc.syscall(RESTRICT_SELF, rules, 0))
     os.close(rules)
 
@@ -173,7 +206,7 @@ def _become(command: list[str]) -> None:
 MAC = """(version 1)
 (allow default)
 (deny network* mach-lookup lsopen job-creation appleevent-send)
-(allow network-outbound (remote ip "localhost:{port}"))
+(allow network-outbound {ports})
 (allow mach-lookup
     (global-name "com.apple.SystemConfiguration.configd")
     (global-name "com.apple.bsd.dirhelper")
@@ -194,7 +227,7 @@ if __name__ == "__main__":
         print("in")
     else:
         _check(_libc().prctl(NO_NEW_PRIVILEGES, 1, 0, 0, 0))
-        if int(sys.argv[1]):
-            _only_connect_to(int(sys.argv[1]))
+        if sys.argv[1] != "any":
+            _only_connect_to([int(port) for port in sys.argv[1].split(",")])
         _only_plain_tcp()
         _become(sys.argv[2:])

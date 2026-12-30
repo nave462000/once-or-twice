@@ -11,6 +11,9 @@ from .guards import names
 from .runs import GuardProblem
 from .services import all_services
 
+OPEN = """Your agent could reach the whole internet, so something real may have happened. That's why this is no
+clean score. The README explains --allow, which is safer."""
+
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -40,10 +43,18 @@ def main(arguments: list[str] | None = None) -> int:
         help="run every case N times, for agents that don't always do the same",
     )
     agent.add_argument(
+        "--allow",
+        action="append",
+        default=[],
+        metavar="HOST",
+        help="let your agent reach this host, such as api.openai.com, or localhost:11434 for a model on this computer; "
+        "use it once for each host",
+    )
+    agent.add_argument(
         "--network",
         action="store_true",
-        help="let your agent use the network, for example to reach its AI model. Careful: whatever in it still calls a "
-        "real service then really does",
+        help="as a last resort, let your agent reach everything. Whatever in it still calls a real service then really "
+        "does, so this never gives a clean score",
     )
     agent.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the command that starts your agent")
 
@@ -83,17 +94,27 @@ def _demo(_) -> int:
 
 def _agent(options) -> int:
     from .agents import check_command
-    from .cut_off import prepare
+    from .cut_off import CutOff
+    from .doorman import HERE, split
 
     command = options.run[1:] if options.run[:1] == ["--"] else options.run
     if not command:
         raise SystemExit("Say how to start your agent:  python3 -m once_or_twice agent -- python3 my_agent.py")
     if not shutil.which(command[0]):
         raise SystemExit(f"There is no program called {command[0]!r} here.")
-    start = None if options.network else prepare()
+    for address in options.allow:
+        host, port = split(address)
+        if not host or set("/*@ ") & set(address) or (host in HERE and not port):
+            raise SystemExit(f"--allow {address}: name one host, such as api.openai.com, or localhost:11434.")
+    if options.network and (options.allow or options.repeat > 1):
+        raise SystemExit("--network opens everything, so it can't be used with --allow or --repeat. --allow is safer.")
+    cut_off = None if options.network else CutOff(options.allow)
     report = check_command(
-        command, options.service, options.guard, not options.ignore_keys, options.repeat, start=start
+        command, options.service, options.guard, not options.ignore_keys, options.repeat, cut_off=cut_off
     )
+    if options.network:
+        report.in_doubt = True
+        report.reach = OPEN
     print(report)
     return 0 if report.all_right else 1
 

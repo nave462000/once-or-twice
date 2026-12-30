@@ -23,13 +23,15 @@ from once_or_twice.runs import McpRun
 from once_or_twice.service import FAIL, LATE, LOSE, STUCK, NoReply, Refused
 from once_or_twice.services import all_services
 
+ROOT = Path(__file__).parent.parent
+
 
 def can_cut_off() -> bool:
     """On GitHub's machines it has to be. Elsewhere, only a clear "this computer can't" may skip these tests."""
     if "CI" in os.environ:
         return True
-    code = "from once_or_twice import cut_off\ntry: cut_off.prepare()\nexcept SystemExit: raise SystemExit(77)"
-    return subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parent.parent).returncode != 77
+    code = "from once_or_twice import cut_off\ntry: cut_off.CutOff()\nexcept SystemExit: raise SystemExit(77)"
+    return subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode != 77
 
 
 class ServiceTest:
