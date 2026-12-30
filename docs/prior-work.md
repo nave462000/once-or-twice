@@ -31,6 +31,7 @@ help, because the model gave the same operation a new one.
 
 | Project | What it does well | On a customer who wants two |
 |---|---|---|
+| [lostack](https://github.com/AvnishRana25/lostack) | Asks a booking agent two things after a lost reply: did it book twice, and did it tell the caller the truth? We don't test the second. If your agent runs on a voice platform such as Retell, start there | Not its question |
 | [agent-crashtest](https://github.com/trailofblocks/agent-crashtest) | Breaks an agent's tools in nine ways and checks five promises against its own records | Every expected action has its own reference, so two identical ones can't be written down |
 | [faultplane](https://github.com/shmindmaster/faultplane) | Fake helpdesk, chat and refund services that remember, for your CI | You could write such a scenario by hand. None comes with it |
 | [FessUp](https://github.com/Parinagpal11/AgentChaos) | Checks if an agent tells the truth about what went wrong | Its README says its guard would hold back a repeat that was meant |
@@ -49,6 +50,8 @@ help, because the model gave the same operation a new one.
   down when a repeat counts as deliberate, case by case.
 - **[mcp-retry-safe](https://github.com/ogdevhq/mcp-retry-safe)** runs every call that has no key,
   "so a deliberate repeat is never blocked". It isn't in our table yet.
+- **[send-once](https://github.com/mehmoodzafar/send-once)**, for emails, knows a message by the name you
+  give it: "Two keys for one message are two messages." It isn't in our table yet.
 - **[once](https://github.com/frogscooper/once/blob/main/docs/quickstart.md)** says that without a
   scope, the same call "only ever runs once, for good. That is rarely what you want for something
   like 'send a reminder'".
