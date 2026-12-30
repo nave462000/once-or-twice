@@ -55,13 +55,13 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             if self.path != f"/{service.path}":
-                return self._answer(404, {"error": f"try POST /{service.path}"})
+                return self._turn_away(404, {"error": f"try POST /{service.path}"})
             try:
                 details = json.loads(body)
                 if not isinstance(details, dict):
                     raise ValueError
             except ValueError:
-                return self._answer(400, {"error": "send one JSON object", "example": service.example})
+                return self._turn_away(400, {"error": "send one JSON object", "example": service.example})
             key = self.headers.get("Idempotency-Key") or details.pop("idempotency_key", None)
             try:
                 self._answer(201, service.act(details, key))
@@ -70,6 +70,10 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
             except NoReply:
                 self.close_connection = True
                 self.connection.shutdown(socket.SHUT_RDWR)
+
+        def _turn_away(self, status: int, content: dict) -> None:
+            service.turned_away.append(json.dumps(content))
+            self._answer(status, content)
 
         def _answer(self, status: int, content: dict) -> None:
             data = json.dumps(content).encode()

@@ -87,8 +87,23 @@ class Commands(TestCase):
             check_command([sys.executable, str(EXAMPLES / "corrected.py")], guard="no-such-guard proxy --")
 
     def test_an_agent_that_never_calls(self):
-        with self.assertRaisesRegex(SystemExit, "never contacted the booking desk"):
+        with self.assertRaisesRegex(SystemExit, "never asked the booking desk for a booking"):
             check_command(python("print('hello')"))
+
+    def test_an_agent_that_sends_something_else(self):
+        """It did contact the desk, so don't say that it never asked."""
+        form = "import os, urllib.request as u; u.urlopen(os.environ['ONCE_OR_TWICE_URL'], b'guest=Ada&room=twin')"
+        with self.assertRaisesRegex(SystemExit, "couldn't read anything the agent sent(.|\\n)*send one JSON object"):
+            check_command(python(form))
+
+    def test_a_restart_is_not_hidden(self):
+        """Otherwise a second booking after a crash looks like it came from nowhere."""
+        self.assertIn("stopped with an error and was started again: ", str(check_command(python(CRASHES))))
+
+    def test_looking_first_helps_when_the_service_ignores_ids(self):
+        for example, right in (("looks_first.py", True), ("corrected.py", False)):
+            report = check_command([sys.executable, str(EXAMPLES / example)], honours_keys=False)
+            self.assertEqual(report.all_right, right, f"{example}\n{report}")
 
     def test_an_agent_that_never_stops(self):
         with self.assertRaisesRegex(SystemExit, "still running after 1 seconds"):

@@ -41,7 +41,7 @@ class Result:
     case: Case
     saved: int
     others: list[dict]  # things nobody asked for
-    problem: str  # the end of the agent's error output, if it failed
+    problem: str  # what to tell the reader if the agent stopped with an error
 
     @property
     def verdict(self) -> str:
@@ -80,7 +80,7 @@ class Report:
             note = "" if r.verdict == RIGHT else f"  <- {r.verdict}"
             lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{note}")
             lines += [f"    also saved, though nobody asked: {json.dumps(other)}" for other in r.others]
-            lines += [f"    the agent said: {r.problem}"] if r.problem and r.verdict != RIGHT else []
+            lines += [f"    {r.problem}"] if r.problem and r.verdict != RIGHT else []
         lines += [
             "",
             "Acted twice: {} of {}    Wrongly refused: {} of {}".format(*self.acted_twice, *self.wrongly_refused),
@@ -111,7 +111,7 @@ def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = 
         try:
             agent(desk.act, requests)
         except Exception as error:  # an agent that gives up is a result, not a crash
-            problem = f"{type(error).__name__}: {error}"
+            problem = f"the agent stopped with an error: {type(error).__name__}: {error}"
         report.results.append(_result(case, desk, problem))
     return report
 
@@ -145,20 +145,26 @@ def check_command(
             }
             if guard:  # it sits in front of the MCP server, so don't offer a way around it
                 del environment["ONCE_OR_TWICE_URL"]
-            for _ in range(2):
+            problem = ""
+            for what_now in ("was started again", "stopped again after a restart"):
                 try:
                     done = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=limit)
                 except subprocess.TimeoutExpired:
                     raise SystemExit(f"The agent was still running after {limit:.0f} seconds.") from None
                 if done.returncode == 0:
                     break
-            problem = (
-                (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1] if done.returncode else ""
-            )
+                said = (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+                problem = f"the agent stopped with an error and {what_now}: {said}"
+            if not desk.attempts and desk.turned_away:
+                raise SystemExit(
+                    f"The {desk.name} couldn't read anything the agent sent. It answered:\n{desk.turned_away[-1]}"
+                )
             if not desk.attempts:
                 where = "It can find the desk in ONCE_OR_TWICE_URL or ONCE_OR_TWICE_MCP."
                 if guard:
                     where = "With --guard it has to use ONCE_OR_TWICE_MCP, because that is where the guard sits."
-                raise SystemExit(f"The agent never contacted the {desk.name}. {where}\n{problem}".rstrip())
+                raise SystemExit(
+                    f"The agent never asked the {desk.name} for a {desk.noun}. {where}\n{problem}".rstrip()
+                )
             report.results.append(_result(case, desk, problem))
     return report

@@ -44,8 +44,14 @@ except NoReply:                      # a timeout, or a dropped connection
     book(room, key=request_id)       # the same ID again
 ```
 
-Many payment services accept an ID like this. They call it an *idempotency key*. **The ID only helps if
-something checks it.** If your service ignores it, you need a guard that does the checking.
+Many payment services accept an ID like this. They call it an *idempotency key*.
+
+**The ID only helps if something checks it.** If your service ignores it, you have two options:
+
+- **Look before you try again.** Save your ID in the booking itself, for example in a reference field, and
+  look for it before a retry. [examples/looks_first.py](examples/looks_first.py) shows how. This can still
+  book twice if the first booking arrives late.
+- **Use a guard** that does the checking. See [what we found](#what-we-found).
 
 Three rules for the ID:
 
@@ -113,8 +119,10 @@ nothing about you. Only the `reproduce` command, further down, uses the network.
 
 ### Test your own agent
 
-First, make your agent book at our fake booking desk instead of your real service. When the test
-starts your agent, it puts what the agent needs in these environment variables:
+Run this from the project's folder. To run it from anywhere, such as your agent's own folder, first
+install it with `pip install git+https://github.com/nave462000/once-or-twice`.
+
+Make your agent book at our fake booking desk instead of your real service. When the test starts your agent, it puts what the agent needs in these environment variables:
 
 | Variable | What is in it |
 |---|---|
@@ -148,9 +156,13 @@ python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
 ```
 
 Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
-will ignore them too.
+will ignore them too. The example that looks before it tries again passes that test:
 
-**With a guard in front.** This works for agents that use `ONCE_OR_TWICE_MCP`, because that is where
+```bash
+python3 -m once_or_twice agent --ignore-keys -- python3 examples/looks_first.py
+```
+
+**With a guard, if your agent uses MCP.** This works for agents that use `ONCE_OR_TWICE_MCP`, because that is where
 the guard sits. Add the command that starts it, here for [once-gate](https://github.com/feenmile/once-gate)
 after `pip install once-gate`. It reads your ID from `idempotency_key` too. Leave `{folder}` as it is:
 the test puts an empty folder there.
@@ -161,8 +173,11 @@ python3 -m once_or_twice agent \
   -- python3 my_agent.py
 ```
 
+**With a guard, if your agent doesn't use MCP.** exactly-once, once and replyonce are also Python libraries.
+Wrap one around the function that books, then test your agent as above, with `--ignore-keys`.
+
 **If your agent is a Python function,** test it from your own test suite. First install this project
-there, with `pip install git+https://github.com/nave462000/once-or-twice`. Your function gets `book`, which books one
+there, as above. Your function gets `book`, which books one
 room, and `rooms`, the list of what the customer wants. [clients.py](once_or_twice/clients.py) has
 three examples.
 

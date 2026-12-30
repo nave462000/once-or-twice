@@ -74,6 +74,7 @@ class Service:
         self.honours_keys = honours_keys
         self.attempts: list[Attempt] = []  # record 1: requests received
         self.saved: list[Saved] = []  # record 2: things really done
+        self.turned_away: list[str] = []  # answers to requests nobody could read, which aren't attempts
         self._plans: list[str] = []
         self._ask: str | None = None
         self._released = False
