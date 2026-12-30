@@ -515,7 +515,7 @@ class CannotCutOff(TestCase):
         for version in 0, 1, 2:
             with mock.patch.object(cut_off, "_own_network", return_value=True):
                 with mock.patch.object(cut_off, "_landlock_version", return_value=version):
-                    notes[version] = cut_off.CutOff().note(True)
+                    notes[version] = cut_off.CutOff().note(no_score=True)
         self.assertIn("can't stop it from changing files in other folders", notes[0])
         self.assertNotIn("--write", notes[0])
         self.assertIn("--write", notes[1])

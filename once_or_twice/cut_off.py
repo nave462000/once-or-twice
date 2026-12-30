@@ -45,12 +45,11 @@ pays or sends could be real.
 
 If you are sure that it can only reach the fake desk, add --network before the -- and run it again."""
 
-NEEDS_MORE = """If it needs anything else, such as an AI model or a database,
-this may not be how it really behaves. The README explains what to do."""
+WENT_WITHOUT = """If it needed more, such as a database, it had to do without. Then this may not be how it really behaves,
+and the README explains what to do."""
 
-IT_STOPPED = (
-    "Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."
-)
+IT_STOPPED = """If it needs more, such as an AI model or a database, the README explains what to do.
+Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."""
 
 MISSED = "It printed this. So something didn't work as usual, and a score may be wrong:"
 
@@ -119,8 +118,9 @@ class CutOff:
         known = [part for name, folder in names.items() for part in ("-D", f"{name}={folder}")]
         return ["/usr/bin/sandbox-exec", *known, "-p", rules, *command]
 
-    def note(self, stopped: bool) -> str:
-        """For the reader: what the agent could reach, and what it asked for in vain."""
+    def note(self, no_score: bool = False) -> str:
+        """For the reader: what the agent could reach, and what it asked for in vain. Without a score, also what else
+        may have stopped it. With one, it got through the trial, so its errors most likely come from lost answers."""
         blocked, never = self.doorman.ask()
         got_to = [host for host in self.doorman.allow if host not in never]
         says = "Your agent could reach " + " and ".join(["the fake desk", *got_to])
@@ -138,12 +138,12 @@ The README explains more."""
         more = [self._files()]
         if not blocked and not never:
             says += ", and nothing else on the network."
-            more.append(NEEDS_MORE)
-        if stopped:
+            more += [] if no_score else [WENT_WITHOUT]
+        if no_score:
             more.append(IT_STOPPED)
         if self.missed:
             more += [MISSED, *(f"    {line}" for line in self.missed)]
-        if (self.missed or stopped) and self.keeps_files_apart:
+        if (self.missed or no_score) and self.keeps_files_apart:
             more.append(WRITE)
         return "\n".join([says, *more])
 

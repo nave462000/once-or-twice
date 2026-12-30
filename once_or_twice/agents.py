@@ -232,7 +232,7 @@ def check_command(
                     _explain(*tried, "So we haven't gone on, because a score would mean nothing.", cut_off=cut_off)
                 )
     if cut_off:
-        report.reach = cut_off.note(any(r.problem and r.verdict != RIGHT for r in report.results))
+        report.reach = cut_off.note()
         report.in_doubt = cut_off.in_doubt()
     return report
 
@@ -335,4 +335,4 @@ def _explain(*lines: str, cut_off: CutOff | None) -> str:
     said = "\n".join(filter(None, lines))
     if cut_off:
         cut_off.missed = [line for line in cut_off.missed if line not in said]  # once is enough
-    return f"{said}\n\n{cut_off.note(True)}" if cut_off else said
+    return f"{said}\n\n{cut_off.note(no_score=True)}" if cut_off else said
