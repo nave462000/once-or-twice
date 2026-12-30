@@ -44,7 +44,10 @@ except NoReply:                      # a timeout, or a dropped connection
     book(room, key=request_id)       # the same ID again
 ```
 
-Many payment services accept an ID like this. They call it an *idempotency key*. Three rules:
+Many payment services accept an ID like this. They call it an *idempotency key*. **The ID only helps if
+something checks it.** If your service ignores it, you need a guard that does the checking.
+
+Three rules for the ID:
 
 - **Don't make a new ID for every try.** Then a retry looks like a new request.
 - **Two rooms need two IDs**, even if every detail is the same.
@@ -144,9 +147,13 @@ anything went wrong, so you can also use it in your automatic checks:
 python3 -m once_or_twice agent --repeat 10 -- python3 my_agent.py
 ```
 
+Our fake desk checks IDs. If your real service doesn't, add `--ignore-keys` before the `--`, and the desk
+will ignore them too.
+
 **With a guard in front.** This works for agents that use `ONCE_OR_TWICE_MCP`, because that is where
 the guard sits. Add the command that starts it, here for [once-gate](https://github.com/feenmile/once-gate)
-after `pip install once-gate`. Leave `{folder}` as it is: the test puts an empty folder there.
+after `pip install once-gate`. It reads your ID from `idempotency_key` too. Leave `{folder}` as it is:
+the test puts an empty folder there.
 
 ```bash
 python3 -m once_or_twice agent \
@@ -221,6 +228,8 @@ code. We have only tried this command on Linux.
 ## What it can't tell you
 
 - What a real AI model will do. The agents in our guard tests are scripts that never lose an ID.
+- Whether your agent survives being killed halfway. The test starts an agent again only if it stopped
+  with an error of its own.
 - What happens an hour later. Our second call always comes straight after the first, inside every
   guard's memory.
 - Whether your real booking or payment service behaves like this one. Read its docs on idempotency.
