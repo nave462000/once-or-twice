@@ -202,6 +202,11 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
         "ONCE_OR_TWICE_MCP_URL": f"{url}/mcp",
         "ONCE_OR_TWICE_FOLDER": folder,
     }
+    ours = Path(sys.prefix, "bin")
+    if "UV" in os.environ and os.environ.get("VIRTUAL_ENV") != sys.prefix:
+        # Started with uvx, "python3" would mean our Python, which doesn't have your agent's packages. So it goes last.
+        others = [place for place in os.environ.get("PATH", "").split(os.pathsep) if Path(place) != ours]
+        environment["PATH"] = os.pathsep.join([*others, str(ours)])
     if guard:  # it sits in front of the MCP server, so don't offer a way around it
         del environment["ONCE_OR_TWICE_URL"], environment["ONCE_OR_TWICE_MCP_URL"]
     return environment
