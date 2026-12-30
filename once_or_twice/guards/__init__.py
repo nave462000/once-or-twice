@@ -25,6 +25,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 from ..runs import HttpRun, McpRun
 from ..service import Service
@@ -76,6 +77,7 @@ def find(name: str) -> ModuleType:
     if not name.endswith(".py") or not Path(name).is_file():
         raise SystemExit(f"No guard called {name!r}. Give the path of a .py file, or one of: {', '.join(names())}")
     spec = importlib.util.spec_from_file_location("your_guard", name)
+    assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -91,7 +93,8 @@ class Opener:
 
     def __init__(self, name: str, setup: Setup):
         self.name = str(Path(name).resolve()) if name.endswith(".py") else name
-        self.file, self.setup, self.redis = find(name), setup, None
+        self.file, self.setup = find(name), setup
+        self.redis: Any = None
 
     def __call__(self, service: Service, url: str, folder: Path):
         guard, setup = self.file.GUARD, self.setup.key
@@ -119,7 +122,7 @@ class Opener:
 def _start_redis(folder: Path) -> subprocess.Popen:
     """A Redis of its own for each situation. It outlives the agent, as a real one would."""
     options = ["--port", "0", "--unixsocket", str(folder / "redis.sock"), "--save", "", "--dir", str(folder)]
-    server = subprocess.Popen(["redis-server", *options], stdout=subprocess.PIPE)
+    server: Any = subprocess.Popen(["redis-server", *options], stdout=subprocess.PIPE)
     for line in server.stdout:
         if b"ready to accept connections" in line.lower():  # 7.0 writes it differently than 7.2
             return server

@@ -110,7 +110,7 @@ over HTTP and MCP. Then anyone can use it with `agent --service` and `guard --se
 - **Description:** what changed, why, how you tested it and what could go wrong. The template asks for each.
 - **Size:** one reason to exist. If the title needs "and", make it two. Under 400 changed lines is easier
   to review, not counting data and generated files.
-- **Checks:** the tests, code style, a clean install and the results page all have to pass. If a check
+- **Checks:** the tests, code style and types, a clean install and the results page all have to pass. If a check
   itself is broken, fix it in its own pull request. Don't skip it.
 - **Private things:** no keys, and no private details of real people. Made-up email addresses end in `example.com`.
 - **Review:** someone who didn't write the change reads it. If it changes a published number, a second
@@ -118,8 +118,8 @@ over HTTP and MCP. Then anyone can use it with `agent --service` and `guard --se
   and what would just be nice.
 - **Bugs:** write a test that fails before your fix and passes after it.
 
-To check the style yourself, install [pipx](https://pipx.pypa.io/) and use the two `ruff` commands in
-[check.yml](.github/workflows/check.yml).
+To check the style and the types yourself, install [pipx](https://pipx.pypa.io/) and use the `ruff` and `mypy`
+commands in [check.yml](.github/workflows/check.yml).
 
 The Mac tests run once a week, and on every pull request that changes how programs are started, stopped or cut
 off from the network. To run them on your own branch first, open **Actions** in your copy on GitHub and switch it

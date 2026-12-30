@@ -15,6 +15,7 @@ import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .service import GIVE_UP_AFTER, Service
 
@@ -52,19 +53,21 @@ class Pending:
     """A call that may not have been answered yet."""
 
     def __init__(self, service: Service):
-        self.service, self.answer = service, None
+        self.service = service
+        self.answer: Answer | None = None
 
     def settle(self, answer: Answer) -> None:
         self.answer = self.answer or answer
         self.service.nudge()
 
     def wait(self) -> Answer:
-        if not self.service.wait_until(lambda: self.answer is not None):
+        self.service.wait_until(lambda: self.answer is not None)
+        if self.answer is None:
             raise GuardProblem("the guard never answered")
         return self.answer
 
 
-def _start(command: list[str], folder: Path, **more) -> subprocess.Popen:
+def _start(command: list[str], folder: Path, **more) -> Any:  # a Popen, with the pipes that were asked for
     """Start a guard with an almost empty environment, so none of your keys are in it."""
     clean = {
         name: os.environ[name]
@@ -121,14 +124,15 @@ class McpRun:
     def __init__(self, service: Service, folder: Path, command: list[str], add_id):
         self.service, self.folder, self.add_id = service, folder, add_id
         self.waiting: dict[int, Pending] = {}
-        self.last_id, self.over, self.last_words = 0, False, None
+        self.last_id, self.over = 0, False
+        self.last_words: Answer | None = None
         self.process = _start(command, folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         threading.Thread(target=self._listen, daemon=True).start()
         client = {"name": "once-or-twice", "version": "1"}
         hello = self._ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client})
         if not hello.wait().ok:
             self.close()
-            raise GuardProblem(hello.answer.text)
+            raise GuardProblem(hello.wait().text)
         self._send({"method": "notifications/initialized"})
         self._ask("tools/list", {}).wait()
 
