@@ -106,7 +106,13 @@ as `results/index.html`. Is something wrong or unfair? See [CORRECTIONS.md](CORR
 
 ## Try it
 
-You need Python 3.9 or later, on Linux or a Mac. Download the project and run it from its folder:
+If you have [uv](https://docs.astral.sh/uv/), one line is enough:
+
+```bash
+uvx --from git+https://github.com/nave462000/once-or-twice once-or-twice demo
+```
+
+If you don't, you need Python 3.9 or later, on Linux or a Mac. Download the project and run it from its folder:
 
 ```bash
 git clone https://github.com/nave462000/once-or-twice
