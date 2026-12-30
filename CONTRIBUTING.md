@@ -6,6 +6,10 @@ You need Python 3.9 or later. There is nothing to install.
 python3 -m unittest        # about ten seconds
 ```
 
+GitHub runs the tests on Linux for every change, and on a Mac once a week. If you change how programs are
+started or stopped, run them on a Mac too: in your own copy on GitHub, open **Actions**, then **check**,
+press **Run workflow** and pick your branch.
+
 A new guard or a new fake service takes one small file and one test. The checks find both by
 themselves, and tell you if anything is missing.
 
