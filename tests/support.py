@@ -17,7 +17,7 @@ from once_or_twice.guards import LIBRARY, PROXY, WEB, find
 from once_or_twice.http_front import describe, serve
 from once_or_twice.page import AFTER_AN_ERROR
 from once_or_twice.runs import McpRun
-from once_or_twice.service import FAIL, LATE, LOSE, NoReply, Refused
+from once_or_twice.service import FAIL, LATE, LOSE, STUCK, NoReply, Refused
 from once_or_twice.services import all_services
 
 
@@ -57,6 +57,17 @@ class ServiceTest:
         service.release()
         call.join()
         self.assertEqual(answers[0][service.noun], f"{service.prefix}1")
+
+    def test_a_stuck_request_arrives_just_before_the_next_one(self):
+        for key, expected in ((None, 2), ("same", 1)):
+            service = self.new()
+            service.next_replies(STUCK)
+            with self.assertRaises(NoReply):
+                service.act(service.example, key)
+            self.assertEqual((service.look_up(), service.attempts), ([], []), "it hasn't arrived")
+            service.act(service.example, key)
+            self.assertEqual((len(service.attempts), len(service.saved)), (2, expected))
+            self.assertIn("arrived late", service.attempts[0].outcome)
 
     def test_a_key_works_only_if_the_service_honours_it(self):
         for honours, expected in ((True, 1), (False, 2)):
