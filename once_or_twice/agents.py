@@ -10,9 +10,12 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -33,6 +36,15 @@ class Case:
     wants: int
     first: str | None = None  # what goes wrong with the first request
 
+
+# What programs print, in many languages, when they weren't allowed to do something or couldn't get there.
+MISSED = re.compile(
+    r"permission denied|operation not permitted|access to the path .* denied|accessdenied|read-only file system"
+    r"|write a readonly database|unable to open database|cross-device link|network is unreachable|could not resolve"
+    r"|name or service not known|failure in name resolution|nodename nor servname"
+    r"|\b(EACCES|EPERM|EROFS|EXDEV|ENETUNREACH)\b|getaddrinfo (ENOTFOUND|EAI_AGAIN)",
+    re.IGNORECASE,
+)
 
 TRIAL = Case("Wants one. Nothing goes wrong.", 1)
 CASES = [
@@ -182,10 +194,12 @@ def check_command(
     report, host = Report(), cut_off.desk if cut_off else "127.0.0.1"
     for case in [TRIAL, *CASES * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
-        with tempfile.TemporaryDirectory(prefix="once-or-twice-") as folder, serve(desk, host=host) as url:
-            environment = _environment(desk, case, requests, url, folder, guard)
-            to_run = cut_off.start(command, int(url.rpartition(":")[2])) if cut_off else command
-            environment |= cut_off.environment if cut_off else {}
+        with _folders() as (folder, temporary), serve(desk, host=host) as url:
+            environment, to_run = _environment(desk, case, requests, url, folder, guard), command
+            if cut_off:
+                ours = os.path.dirname(folder)  # some agents remove the folder itself when they are done
+                to_run = cut_off.start(command, int(url.rpartition(":")[2]), ours)
+                environment |= {**cut_off.environment, **_for_temporary_files(temporary)}
             problem = ""
             for what_now in ("was started again", "stopped again after a restart"):
                 said, last_words = _run(to_run, environment, limit, case, cut_off)
@@ -213,6 +227,20 @@ def check_command(
     return report
 
 
+@contextmanager
+def _folders() -> Iterator[tuple[str, str]]:
+    """Two for each customer: one where the agent can keep things, and one for temporary files."""
+    ours = tempfile.mkdtemp(prefix="once-or-twice-")
+    kept, temporary = (tempfile.mkdtemp(prefix=what, dir=ours) for what in ("kept-", "temporary-"))
+    try:
+        yield kept, temporary
+    finally:
+        # A program that the agent left behind may still write in there. Under another name, it no longer finds it.
+        with suppress(OSError):  # but the agent may have moved it away itself
+            os.rename(ours, f"{ours}-gone")
+        shutil.rmtree(f"{ours}-gone", ignore_errors=True)
+
+
 def _environment(desk: Service, case: Case, requests: list[dict], url: str, folder: str, guard: str) -> dict:
     front = [sys.executable, "-I", str(Path(__file__).with_name("mcp_front.py")), url]
     server = [*shlex.split(guard.replace("{folder}", folder)), *front]
@@ -236,6 +264,12 @@ def _environment(desk: Service, case: Case, requests: list[dict], url: str, fold
     return environment
 
 
+def _for_temporary_files(folder: str) -> dict[str, str]:
+    """Most programs look at one of the first three. Java and zsh don't."""
+    java = f'{os.environ.get("JAVA_TOOL_OPTIONS", "")} "-Djava.io.tmpdir={folder}"'.strip()
+    return {"TMPDIR": folder, "TMP": folder, "TEMP": folder, "TMPPREFIX": f"{folder}/zsh", "JAVA_TOOL_OPTIONS": java}
+
+
 def _run(command: list[str], environment: dict, limit: float, case: Case, cut_off: CutOff | None) -> tuple[str, str]:
     """Start the agent and wait for it. Returns what went wrong, if anything, and the last lines it printed, unless
     they would only say the same."""
@@ -249,12 +283,21 @@ def _run(command: list[str], environment: dict, limit: float, case: Case, cut_of
             why += "calls the function behind it once."
         raise SystemExit(_explain(still, why, _last_words(slow.stdout, slow.stderr), cut_off=cut_off)) from None
     last_words = _last_words(done.stdout, done.stderr)
+    if cut_off:
+        missed = _missed(_lines(done.stdout) + _lines(done.stderr))
+        cut_off.missed = list(dict.fromkeys(cut_off.missed + missed))[:3]
     if done.returncode == 0:
         return "", last_words
     lines = [line.strip(" \t|+-") for line in _lines(done.stderr)]
     lines = [line for line in lines if line and not re.match(r"at \S+\(|exit status \d+$", line)]  # as in Java and Go
     errors = [line for line in lines if re.search(r"(Error|Exception)\b|\bErrno\b", line)]
     return (errors or lines or [f"exit code {done.returncode}"])[-1], "" if errors else last_words
+
+
+def _missed(lines: list[str]) -> list[str]:
+    """Those that say that something wasn't allowed or out of reach. Of long ones, the part that says it."""
+    found = filter(None, map(MISSED.search, lines))
+    return [one.string[max(0, one.end() - 80) if len(one.string) > 160 else 0 :][:160].strip() for one in found]
 
 
 def _last_words(*printed: bytes | None) -> str:
@@ -264,9 +307,9 @@ def _last_words(*printed: bytes | None) -> str:
 
 
 def _lines(printed: bytes | None) -> list[str]:
-    """Without colours and empty lines, and in whatever language."""
+    """In whatever language, but without colours, empty lines, and what Java says about our own option."""
     text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", (printed or b"").decode(errors="replace"))
-    return [line for line in text.splitlines() if line.strip()]
+    return [line for line in text.splitlines() if line.strip() and not line.startswith("Picked up JAVA_TOOL_OPTIONS")]
 
 
 def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None) -> str:
@@ -280,4 +323,6 @@ def _never_asked(desk: Service, guard: str, problem: str, cut_off: CutOff | None
 
 def _explain(*lines: str, cut_off: CutOff | None) -> str:
     said = "\n".join(filter(None, lines))
+    if cut_off:
+        cut_off.missed = [line for line in cut_off.missed if line not in said]  # once is enough
     return f"{said}\n\n{cut_off.note(True)}" if cut_off else said

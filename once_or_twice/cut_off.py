@@ -1,8 +1,9 @@
-"""Cuts the agent under test off from the network, except for our fake service and the hosts you name.
+"""Cuts the agent under test off from the network and from your files, except for what it needs.
 
 The test really starts your agent. If some part of it still calls a real
-service, that call has to fail. This is a safety net for agents that were only
-half rewired, not a prison for hostile ones.
+service, that call has to fail. And if it writes to a file that another program
+acts on, such as an outbox, that has to fail as well. This is a safety net for
+agents that were only half rewired, not a prison for hostile ones.
 
     Linux, if it lets us   the test moves into a network of its own, with nothing else in it
     Linux, if it doesn't   the agent may connect to a few ports, and to no others
@@ -11,16 +12,21 @@ half rewired, not a prison for hostile ones.
 
 For the hosts you name, see doorman.py. Programs on one computer also talk
 through socket files, which Docker, SSH and databases use. So the agent can't use
-those at all. Files are not cut off: other programs may still act on what the
-agent writes.
+those at all. It can read every file that you can, but it can only write in the
+folder where you started the test, in folders of the test's own, in caches, in /dev
+and, on a Mac, in its folder for temporary files. On Linux, it can still change the
+times and permissions of other files. Before version 6.2 it could also empty them,
+and before 6.12 stop other programs.
 
-    python -I cut_off.py PORTS COMMAND...   give up everything but these ports, then become COMMAND
+    python -I cut_off.py LIMITS COMMAND...  give up everything but these ports and folders, then become COMMAND
     python -I cut_off.py scout              try the first way, in a process that doesn't matter
 """
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
+import json
 import os
 import platform
 import signal
@@ -28,6 +34,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 if __name__ != "__main__":  # started by itself, it needs nothing else from the project
@@ -41,8 +48,16 @@ If you are sure that it can only reach the fake desk, add --network before the -
 NEEDS_MORE = """If it needs anything else, such as an AI model or a database,
 this may not be how it really behaves. The README explains what to do."""
 
-IT_STOPPED = """
-Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."""
+IT_STOPPED = (
+    "Being cut off can also stop browsers, some worker processes, and servers that your agent starts for itself."
+)
+
+MISSED = "It printed this. So something didn't work as usual, and a score may be wrong:"
+
+WRITE = """If it has to write files in another folder, let your copy use one in here instead. Name the other one only if
+nothing real can come of it: add --write FOLDER before the --."""
+
+MACS_TEMPORARY_FOLDER = 65537  # mktemp and others always use it, see confstr(3) on a Mac
 
 
 class CutOff:
@@ -51,15 +66,17 @@ class CutOff:
     desk = "127.0.0.1"  # the fake service's address has to be this one
     around = "localhost,127.0.0.1,::1"  # the agent's libraries go here without asking the doorman
 
-    def __init__(self, allow: list[str] | None = None):
+    def __init__(self, allow: list[str] | None = None, write: list[str] | None = None):
+        self.write = [os.path.realpath(folder) for folder in write or []]
+        self.missed: list[str] = []  # what the agent printed when it wasn't allowed to do something or get there
         self.doorman = Doorman(allow or [])  # first, because it has to stay outside
         for port, addresses in self.doorman.local.items():
             if not addresses:
                 raise SystemExit(f"Nothing answers at localhost:{port}, so we haven't started your agent.")
-        alone, self.wrap = False, self._on_linux
+        alone, self.wrap, self.version = False, self._on_linux, _landlock_version()
         if sys.platform == "linux" and platform.machine() in NUMBERS:
             alone = _own_network()
-            if not alone and _landlock_version() < 4:
+            if not alone and self.version < 4:
                 raise SystemExit(CANNOT)
             if not alone:
                 # Here, a port is open on every computer or on none. So the agent has to ask the doorman for programs
@@ -70,25 +87,37 @@ class CutOff:
         else:
             raise SystemExit(CANNOT)
         self.alone, self.proxy = alone, self.doorman.open_doors(alone)
+        self.keeps_files_apart = sys.platform == "darwin" or self.version > 0
+        self.caches = _caches()
 
     @property
     def environment(self) -> dict[str, str]:
         """Tells the agent's libraries to ask the doorman, in the way that most of them understand."""
         address = f"http://127.0.0.1:{self.proxy}"
         named = {"HTTP_PROXY": address, "HTTPS_PROXY": address, "ALL_PROXY": address, "NO_PROXY": self.around}
-        return {**named, **{name.lower(): value for name, value in named.items()}, "NODE_USE_ENV_PROXY": "1"}
+        more = {"NODE_USE_ENV_PROXY": "1", "npm_config_update_notifier": "false"}  # or npm asks for its updates
+        return {**named, **{name.lower(): value for name, value in named.items()}, **more}
 
-    def start(self, command: list[str], port: int) -> list[str]:
-        """What to run instead of the command, so that it can also reach the fake service at this port."""
-        return self.wrap(command, [port, self.proxy])
+    def start(self, command: list[str], port: int, *folders: str) -> list[str]:
+        """What to run instead of the command, so that it can also reach the fake service at this port, and also write
+        in these folders."""
+        places = [os.getcwd(), *map(os.path.realpath, folders), *self.write, *self.caches, "/dev"]
+        return self.wrap(command, [port, self.proxy], places)
 
-    def _on_linux(self, command: list[str], ports: list[int]) -> list[str]:
-        return [sys.executable, "-I", __file__, "any" if self.alone else ",".join(map(str, ports)), *command]
+    def _on_linux(self, command: list[str], ports: list[int], folders: list[str]) -> list[str]:
+        limits = {"version": self.version, "ports": None if self.alone else ports, "folders": folders}
+        return [sys.executable, "-I", __file__, json.dumps(limits), *command]
 
-    def _on_a_mac(self, command: list[str], ports: list[int]) -> list[str]:
+    def _on_a_mac(self, command: list[str], ports: list[int], folders: list[str]) -> list[str]:
         ports = [*ports, *self.doorman.local]  # "localhost" is this Mac, at any of its addresses
-        rules = MAC.format(ports=" ".join(f'(remote ip "localhost:{port}")' for port in ports))
-        return ["/usr/bin/sandbox-exec", "-p", rules, *command]
+        folders = [*folders, os.path.realpath(os.confstr(MACS_TEMPORARY_FOLDER) or "/dev")]
+        names = {f"FOLDER{number}": folder for number, folder in enumerate(folders)}
+        rules = MAC.format(
+            ports=" ".join(f'(remote ip "localhost:{port}")' for port in ports),
+            folders=" ".join(f'(subpath (param "{name}"))' for name in names),
+        )
+        known = [part for name, folder in names.items() for part in ("-D", f"{name}={folder}")]
+        return ["/usr/bin/sandbox-exec", *known, "-p", rules, *command]
 
     def note(self, stopped: bool) -> str:
         """For the reader: what the agent could reach, and what it asked for in vain."""
@@ -106,13 +135,48 @@ or use --allow for a host that it may really reach. The README explains both."""
 It never got through to {" or ".join(never)}, although you named it. So this is no clean score.
 Maybe the name is wrong, or your agent's library doesn't use a web proxy in the usual way.
 The README explains more."""
+        more = [self._files()]
         if not blocked and not never:
-            says += f", and nothing else on the network.\n{NEEDS_MORE}"
-        return says + (IT_STOPPED if stopped else "")
+            says += ", and nothing else on the network."
+            more.append(NEEDS_MORE)
+        if stopped:
+            more.append(IT_STOPPED)
+        if self.missed:
+            more += [MISSED, *(f"    {line}" for line in self.missed)]
+        if (self.missed or stopped) and self.keeps_files_apart:
+            more.append(WRITE)
+        return "\n".join([says, *more])
+
+    def _files(self) -> str:
+        if not self.keeps_files_apart:
+            return "This computer can't stop it from changing files in other folders, so please check that it didn't."
+        places = ", ".join(
+            ["in this folder", *(f"in {folder}" for folder in self.write), "in folders of the test's own"]
+        )
+        says = f"It could only write files {places}, and in a few of the system's, such as caches."
+        if self.version in (1, 2):
+            says += "\nOn this Linux, it could still empty a file elsewhere. Linux 6.2 and later can stop that."
+        if self.version == 1:
+            says += "\nIt also can't move a file from one folder to another here. Linux 5.19 and later can."
+        return says
 
     def in_doubt(self) -> bool:
         """Did the agent have to do without something? Then a perfect score doesn't prove anything."""
-        return any(self.doorman.ask())
+        return any(self.doorman.ask()) or bool(self.missed)
+
+
+def _caches() -> list[str]:
+    """Programs such as uv can't start without. But some systems name a shared folder as the cache, or a folder that
+    holds the home folder, and that would open much more."""
+    named = os.environ.get("XDG_CACHE_HOME", "")
+    usual = [named if os.path.isabs(named) else "~/.cache", "~/.npm", "~/Library/Caches"]
+    cache, *others = [os.path.realpath(os.path.expanduser(place)) for place in usual]
+    for shared in "~", "/tmp", "/var/tmp", tempfile.gettempdir():
+        if os.path.commonpath([cache, os.path.realpath(os.path.expanduser(shared))]) == cache:
+            return others
+    with contextlib.suppress(OSError):  # uv would, but Linux only lets us name folders that exist
+        os.mkdir(cache)
+    return [cache, *others]
 
 
 def _libc() -> ctypes.CDLL:
@@ -157,20 +221,34 @@ def _enter_own_network() -> None:
         fcntl.ioctl(any_socket, SET_INTERFACE_FLAGS, struct.pack("16sh22x", b"lo", UP))
 
 
-# A few ports, if we can't have that. See landlock(7).
+# A few ports, if we can't have that. And in both cases, a few folders. See landlock(7).
 CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446
-OPEN_A_SERVER, CONNECT, RULE_FOR_A_PORT = 1, 2, 2
+RULE_FOR_A_FOLDER, RULE_FOR_A_PORT = 1, 2
+OPEN_A_SERVER, CONNECT = 1, 2
+CHANGE = 0b1111111110010  # write into a file, or make, delete or rename anything
+MOVE, CUT_SHORT = 1 << 13, 1 << 14  # known since versions 2 and 3
+SIGNALS = 2
 
 
 def _landlock_version() -> int:
-    return _libc().syscall(CREATE_RULESET, None, 0, 1)
+    return _libc().syscall(CREATE_RULESET, None, 0, 1) if sys.platform == "linux" else 0
 
 
-def _only_connect_to(ports: list[int]) -> None:
-    libc, handled = _libc(), struct.pack("QQ", 0, OPEN_A_SERVER | CONNECT)
+def _limit(version: int, ports: list[int] | None, folders: list[str]) -> None:
+    """Without ports, only the folders count, and then an older Linux may not be able to do it."""
+    libc = _libc()
+    if version < 1 and ports is None:
+        return
+    write = CHANGE | (MOVE if version >= 2 else 0) | (CUT_SHORT if version >= 3 else 0)
+    limits = struct.pack("QQQ", write, 0 if ports is None else OPEN_A_SERVER | CONNECT, SIGNALS)
+    handled = limits[: 8 if version < 4 else 16 if version < 6 else 24]
     rules = _check(libc.syscall(CREATE_RULESET, handled, len(handled), 0))
-    for port in ports:
+    for port in ports or []:
         _check(libc.syscall(ADD_RULE, rules, RULE_FOR_A_PORT, struct.pack("=QQ", CONNECT, port), 0))
+    for folder in filter(os.path.isdir, folders):
+        place = os.open(folder, os.O_PATH)
+        _check(libc.syscall(ADD_RULE, rules, RULE_FOR_A_FOLDER, struct.pack("=Qi", write, place), 0))
+        os.close(place)
     _check(libc.syscall(RESTRICT_SELF, rules, 0))
     os.close(rules)
 
@@ -232,8 +310,9 @@ def _become(command: list[str]) -> None:
 # The Mac's sandbox. Asking another app to do something counts as reaching the network, so that is refused as well.
 MAC = """(version 1)
 (allow default)
-(deny network* mach-lookup lsopen job-creation appleevent-send)
+(deny network* mach-lookup lsopen job-creation appleevent-send file-write*)
 (allow network-outbound {ports})
+(allow file-write* {folders})
 (allow mach-lookup
     (global-name "com.apple.SystemConfiguration.configd")
     (global-name "com.apple.bsd.dirhelper")
@@ -254,7 +333,6 @@ if __name__ == "__main__":
         print("in")
     else:
         _check(_libc().prctl(NO_NEW_PRIVILEGES, 1, 0, 0, 0))
-        if sys.argv[1] != "any":
-            _only_connect_to([int(port) for port in sys.argv[1].split(",")])
+        _limit(**json.loads(sys.argv[1]))
         _only_plain_tcp()
         _become(sys.argv[2:])
