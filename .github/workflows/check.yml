@@ -60,7 +60,7 @@ jobs:
           clean/bin/python -m once_or_twice demo
           clean/bin/python -m once_or_twice agent -- python3 "$GITHUB_WORKSPACE/examples/corrected.py"
           clean/bin/python -m once_or_twice agent -- python3 "$GITHUB_WORKSPACE/examples/books_twice.py" \
-            | tee /dev/stderr | grep --quiet "Acted twice: 2 of 3" # it has to be caught
+            | tee /dev/stderr | grep --quiet "Acted twice: 3 of 4" # it has to be caught
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

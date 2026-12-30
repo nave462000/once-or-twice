@@ -98,8 +98,9 @@ stuck += [need.__name__ for need in needs if not works(need)]
 Path("result.json").write_text(json.dumps([got_out, stuck]))
 for number, request in enumerate(json.loads(os.environ["ONCE_OR_TWICE_REQUESTS"])):
     ask = web.Request(os.environ["ONCE_OR_TWICE_URL"], json.dumps(request).encode(), {"Idempotency-Key": str(number)})
-    try: web.urlopen(ask)
-    except OSError: web.urlopen(ask)
+    while True:
+        try: web.urlopen(ask); break
+        except OSError: pass
 """
 
 # Safe in real life: it looks for the IDs from before when it's started again.
@@ -231,7 +232,7 @@ class CutOff(TestCase):
         with RealWorld() as world:
             done = world.try_with(HALF_REWIRED, way=way)
             self.assertEqual(world.visitors(), [])
-        self.assertIn("Acted twice: 2 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 3 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertIn("Your agent could reach the fake desk, and nothing else", done.stdout)
 
     @in_every_way
@@ -286,7 +287,7 @@ class CutOff(TestCase):
         )
         with RealWorld() as world:
             done = world.try_with(carries_on)
-        self.assertIn("Acted twice: 0 of 3", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4", done.stdout, done.stderr)
         self.assertIn("this may not be how it really behaves", done.stdout)
 
     @skipUnless(sys.platform == "linux" and platform.machine() in cut_off.NUMBERS, "only for Linux")
@@ -337,7 +338,7 @@ class Files(TestCase):
         """Returns what the agent changed outside, what it couldn't do although it should, and what the result says."""
         caches = [cache or str(self.home / ".cache"), str(self.home / ".npm")]
         done = self.start([FILLS_AN_OUTBOX, str(self.outside), str(os.getpid()), *caches], *options, cache=cache, **how)
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertEqual(done.returncode, 0)
         got_out, stuck = json.loads((self.copy / "result.json").read_text())
         (self.copy / "result.json").unlink()
@@ -413,11 +414,11 @@ class Files(TestCase):
     def test_an_agent_that_only_writes_down_that_it_could_not_save(self):
         """Without its IDs it books twice, although it's safe in real life."""
         done = self.start(KEEPS_ITS_IDS_AT_HOME)
-        self.assertIn("Acted twice: 2 of 3", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 3 of 4", done.stdout, done.stderr)
         self.assertRegex(done.stdout, "a score may be wrong:\n    warning: not saved, .*/.agent.*\nIf .* let your copy")
         (self.home / ".agent").mkdir()
         done = self.start(KEEPS_ITS_IDS_AT_HOME, "--write", "~/.agent")
-        self.assertIn("Acted twice: 0 of 3", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4", done.stdout, done.stderr)
         self.assertNotIn("may be wrong", done.stdout)
         self.assertEqual(done.returncode, 0)
 
@@ -430,7 +431,7 @@ for number in range(5):
     except OSError as error: print(error, file=sys.stderr if number else sys.stdout)
 """
         done = self.start((ROOT / "examples" / "corrected.py").read_text() + log)
-        self.assertRegex(done.stdout, "(?s)Acted twice: 0 of 3    Wrongly refused: 0 of 1.*a score may be wrong")
+        self.assertRegex(done.stdout, "(?s)Acted twice: 0 of 4    Wrongly refused: 0 of 1.*a score may be wrong")
         self.assertEqual([line[-2] for line in done.stdout.splitlines() if "/log" in line], ["0", "1", "2"])
         self.assertEqual(done.returncode, 1)
 
@@ -441,7 +442,7 @@ atexit.register(shutil.rmtree, os.environ["ONCE_OR_TWICE_FOLDER"])
 """
             + (ROOT / "examples" / "corrected.py").read_text()
         )
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertEqual(done.returncode, 0)
 
     def test_every_customer_has_folders_with_names_of_their_own(self):
@@ -455,7 +456,7 @@ atexit.register(shutil.rmtree, os.environ["ONCE_OR_TWICE_FOLDER"])
     def test_a_program_that_the_agent_leaves_behind(self):
         """It still writes while we clean up."""
         done = self.start(LEAVES_A_PROGRAM_BEHIND + (ROOT / "examples" / "corrected.py").read_text())
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
 
     def test_cleaning_up_while_a_program_works_in_the_folder(self):
         """This one finds it under every name."""

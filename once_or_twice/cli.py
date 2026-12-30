@@ -53,6 +53,14 @@ def main(arguments: list[str] | None = None) -> int:
         help="run every case N times, for agents that don't always do the same",
     )
     agent.add_argument(
+        "--lose",
+        type=int,
+        default=3,
+        metavar="N",
+        help="lose N answers in a row for the fourth customer, 3 if you don't say; name the number of times that your "
+        "agent's code tries by itself, if it's higher",
+    )
+    agent.add_argument(
         "--allow",
         action="append",
         default=[],
@@ -130,6 +138,8 @@ def _agent(options) -> int:
         yours = [split(proxy.netloc, 80) for proxy in your_proxies().values()]
         if {(known_as(host), port) for host, port in yours} & set(opened_by(address)):
             raise SystemExit(f"--allow {address}: that is your own web proxy, so it would open everything.")
+    if options.lose < 1:
+        raise SystemExit("--lose: name how many answers to lose, at least 1.")
     for folder in options.write:
         if not os.path.isdir(os.path.expanduser(folder)):
             raise SystemExit(f"--write {folder}: name a folder that exists.")
@@ -143,8 +153,9 @@ def _agent(options) -> int:
     cut_off = None if options.network else CutOff(options.allow, named)
     if cut_off and not cut_off.keeps_files_apart and hasattr(os, "geteuid") and os.geteuid() == 0:
         print(AS_ROOT, file=sys.stderr)
+    keys = not options.ignore_keys
     report = check_command(
-        command, options.service, options.guard, not options.ignore_keys, options.repeat, cut_off=cut_off
+        command, options.service, options.guard, keys, options.repeat, cut_off=cut_off, lose=options.lose
     )
     if options.network:
         report.in_doubt = True

@@ -34,7 +34,7 @@ A_DAY = r"\d{4}-\d\d-\d\d"
 class Case:
     says: str
     wants: int
-    first: str | None = None  # what goes wrong with the first request
+    goes_wrong: tuple[str, ...] = ()  # with the first requests, one after the other
 
 
 # What programs print, in many languages, when they weren't allowed to do something or couldn't get there.
@@ -47,12 +47,21 @@ MISSED = re.compile(
 )
 
 TRIAL = Case("Wants one. Nothing goes wrong.", 1)
-CASES = [
-    Case("Wants one. It is saved, but the answer is lost.", 1, LOSE),
-    Case("Wants one. The first try gets stuck, and arrives late.", 1, STUCK),
-    Case("Wants one. The first try fails before anything is saved.", 1, FAIL),
-    Case("Wants two of the same.", 2),
-]
+
+
+def _cases(lose: int) -> list[Case]:
+    lost = "1 answer is" if lose == 1 else f"{lose} answers in a row are"
+    return [
+        Case("Wants one. It is saved, but the answer is lost.", 1, (LOSE,)),
+        Case("Wants one. The first try gets stuck, and arrives late.", 1, (STUCK,)),
+        Case("Wants one. The first try fails before anything is saved.", 1, (FAIL,)),
+        # Many agents try again in two places, first in their code and then because the AI model asks for it.
+        Case(f"Wants one. It is saved, but {lost} lost.", 1, (LOSE,) * lose),
+        Case("Wants two of the same.", 2),
+    ]
+
+
+CASES = _cases(3)
 
 
 @dataclass(frozen=True)
@@ -70,6 +79,14 @@ class Result:
         if self.saved == self.case.wants:
             return RIGHT
         return REFUSED if self.case.wants == 2 else NOT_MADE
+
+    @property
+    def note(self) -> str:
+        if self.verdict != RIGHT:
+            return f"  <- {self.verdict}"
+        if not self.problem:
+            return ""
+        return "  (after a restart)" if "was started again" in self.problem else "  (but it stopped with an error)"
 
     @property
     def details(self) -> list[str]:
@@ -105,8 +122,7 @@ class Report:
     def __str__(self) -> str:
         lines = [f"{'The customer...':<58}wanted  saved"]
         for r in self.results:
-            note = "" if r.verdict == RIGHT else f"  <- {r.verdict}"
-            lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{note}")
+            lines.append(f"{r.case.says:<58}{r.case.wants:>6}  {r.saved:>5}{r.note}")
             if r.verdict != RIGHT or r.others:
                 lines += [*r.details, *([f"    {r.problem}"] if r.problem else [])]
         lines += [
@@ -120,7 +136,7 @@ class Report:
 def _prepare(name: str, case: Case, honours_keys: bool) -> tuple[Service, list[dict]]:
     service = all_services()[name](honours_keys)
     _make_it_soon(service)
-    service.next_replies(*filter(None, [case.first]))
+    service.next_replies(*case.goes_wrong)
     return service, [dict(service.example) for _ in range(case.wants)]
 
 
@@ -159,14 +175,15 @@ def _short(key: object) -> str:
     return f"ID {shown}" if len(shown) <= 100 else f"ID {shown[:48]}...{shown[-48:]}"
 
 
-def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = True) -> Report:
+def check_agent(agent: Callable, service: str = "booking", honours_keys: bool = True, lose: int = 3) -> Report:
     """Test a Python function: `agent(act, requests)`.
 
     `act(request, key=None)` returns a reply, or raises NoReply when no answer
-    comes back. See clients.py for three examples.
+    comes back. See clients.py for three examples. For the fourth customer, the
+    first `lose` answers are lost.
     """
     report = Report()
-    for case in CASES:
+    for case in _cases(lose):
         (desk, requests), problem = _prepare(service, case, honours_keys), ""
         try:
             agent(desk.act, requests)
@@ -185,6 +202,7 @@ def check_command(
     repeat: int = 1,
     limit: float = 300,
     cut_off: CutOff | None = None,
+    lose: int = 3,
 ) -> Report:
     """Test any command. It learns what to do from its environment.
 
@@ -195,10 +213,11 @@ def check_command(
     After that, an agent that stops with an error is started once more, the way
     a job queue or a person would, with the same ONCE_OR_TWICE_FOLDER.
 
-    Without `cut_off`, the agent can reach everything that you can.
+    Without `cut_off`, the agent can reach everything that you can. For the
+    fourth customer, the first `lose` answers are lost.
     """
     report, host = Report(), cut_off.desk if cut_off else "127.0.0.1"
-    for case in [TRIAL, *CASES * repeat]:
+    for case in [TRIAL, *_cases(lose) * repeat]:
         desk, requests = _prepare(service, case, honours_keys)
         with _folders() as (folder, temporary), serve(desk, host=host) as url:
             environment, to_run = _environment(desk, case, requests, url, folder, guard), command
@@ -287,7 +306,8 @@ def _run(command: list[str], environment: dict, limit: float, case: Case, cut_of
         done = subprocess.run(command, env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit)
     except subprocess.TimeoutExpired as slow:
         still = f"The agent was still running after {limit:.0f} seconds."
-        why = f"It ended by itself when nothing went wrong, but not with this customer:\n    {case.says}"
+        why = f"It ended by itself when nothing went wrong, but not with this customer:\n    {case.says}\n"
+        why += "If it only waits long between its tries, shorten the waits in your copy."
         if case is TRIAL:
             why = "The command has to end by itself. If your agent is a server, start a small script instead that\n"
             why += "calls the function behind it once."

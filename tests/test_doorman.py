@@ -130,9 +130,9 @@ class Allow(TestCase):
         with Host() as outside:
             done = outside.try_with("--allow", "model.example.com", way=way)
         self.assertEqual(outside.reached, {"http://model.example.com/think?about=it", "model.example.com:443"})
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertIn("could reach the fake desk and model.example.com. It also tried to reach these", done.stdout)
-        self.assertIn("    mail.example.com (6 times)\n    model.example.com:8080 (6 times)\n", done.stdout)
+        self.assertIn("    mail.example.com (8 times)\n    model.example.com:8080 (8 times)\n", done.stdout)
         self.assertEqual(done.returncode, 1, "a perfect score, but it proves nothing")
 
     @in_every_way
@@ -151,7 +151,7 @@ class Allow(TestCase):
         with Host() as outside, Host() as stand_in, Host("127.0.0.3", stand_in.port) as real:
             this_one, agent = ("--allow", f"localhost:{stand_in.port}"), ["127.0.0.3", str(stand_in.port)]
             done = outside.try_with(*this_one, way=way, code=FORGOT_ONE_PLACE, agent=agent)
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertEqual((stand_in.reached, real.reached), ({"/think"}, set()))
 
     @in_every_way
@@ -159,7 +159,7 @@ class Allow(TestCase):
         """Its model was named, but it never got there. So nobody may think that this is how it behaves."""
         with Host() as outside:
             done = outside.try_with("--allow", "model.example.com", way=way, code=IGNORES_THE_PROXY)
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertIn("It never got through to model.example.com, although you named it", done.stdout)
         self.assertEqual((done.returncode, outside.reached), (1, set()))
 
@@ -272,7 +272,7 @@ class Words(TestCase):
     def test_opening_everything_never_gives_a_clean_score(self):
         command = [sys.executable, "-m", "once_or_twice", "agent", "--network", "--", sys.executable]
         done = subprocess.run([*command, "examples/corrected.py"], cwd=ROOT, capture_output=True, text=True)
-        self.assertIn("Acted twice: 0 of 3    Wrongly refused: 0 of 1", done.stdout, done.stderr)
+        self.assertIn("Acted twice: 0 of 4    Wrongly refused: 0 of 1", done.stdout, done.stderr)
         self.assertIn("could reach the whole internet, so something real may have happened", done.stdout)
         self.assertEqual(done.returncode, 1)
 
