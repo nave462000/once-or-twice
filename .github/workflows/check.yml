@@ -1,4 +1,4 @@
-# Every change: the tests on Linux, code style, a clean install, and the results page on a phone and a laptop.
+# Every change: the tests on Linux, code style and types, a clean install, and the results page on a phone and a laptop.
 # A changed guard is run again too.
 # Every week, or when someone presses "Run workflow": the tests on a Mac, links to other sites, and whether the
 # published results still hold.
@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: pipx run ruff==0.17.8 format --check .
       - run: pipx run ruff==0.17.8 check .
+      - run: pipx run mypy==2.5.0
   install: # into an empty place, and used from a folder that isn't this one
     runs-on: ubuntu-24.04
     timeout-minutes: 10

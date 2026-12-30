@@ -102,6 +102,7 @@ class Service:
             raise NoReply(f"The {self.name} did not answer.")
         if plan == LATE and not self.wait_until(lambda: self._released):
             raise RuntimeError("A late reply was never released.")
+        assert saved  # only FAIL saves nothing, and it never gets this far
         return {self.noun: saved.id, **saved.details}
 
     def look_up(self) -> list[dict]:

@@ -21,6 +21,16 @@ include = ["once_or_twice*"]
 [tool.setuptools.package-data]
 once_or_twice = ["page.html", "guards/*.mjs"]
 
+[tool.mypy]
+files = ["once_or_twice"]
+python_version = "3.10" # the oldest that it knows
+platform = "linux" # or it stumbles over the parts for Linux on a Mac
+check_untyped_defs = true
+
+[[tool.mypy.overrides]] # what a guard needs is only installed where that guard runs
+module = ["once_or_twice.guards.*"]
+disable_error_code = ["import-not-found", "import-untyped"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py39"

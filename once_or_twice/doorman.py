@@ -265,7 +265,9 @@ def stand_at(door: socket.socket, proxy: bool, allowed: set, blocked: collection
 
 
 def main(line: socket.socket, hosts: list[str]) -> None:
-    allowed, blocked, reached = {(known_as(h), p) for h, p in map(split, hosts)}, collections.Counter(), set()
+    allowed = {(known_as(host), port) for host, port in map(split, hosts)}
+    blocked: collections.Counter[str] = collections.Counter()
+    reached: set[str] = set()
     while True:
         said, doors, _, _ = socket.recv_fds(line, 100, 1)
         if not said:

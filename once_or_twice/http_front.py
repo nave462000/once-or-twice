@@ -125,7 +125,7 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
 
         def _mcp(self, body: bytes) -> None:
             name = urlsplit(f"//{self.headers.get('Host')}").hostname
-            if "Origin" in self.headers or name not in ("localhost", self.server.server_address[0]):
+            if "Origin" in self.headers or name not in ("localhost", self.connection.getsockname()[0]):
                 return self._answer(403, {"error": "this is for programs on this computer, not for web pages"})
             version = self.headers.get("MCP-Protocol-Version")
             if version and version not in VERSIONS:
@@ -176,7 +176,7 @@ class _Server(ThreadingHTTPServer):
     def server_bind(self) -> None:
         """Without looking up this computer's name. Nobody needs it, and on some Macs that takes half a minute."""
         TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address[:2]
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
 
     def handle_error(self, *_: object) -> None:  # hang-ups are part of the test
         pass

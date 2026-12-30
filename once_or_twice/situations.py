@@ -62,7 +62,7 @@ class Agent:
         """The service saves it, but the answer has to wait."""
         self.service.next_replies(LATE)
         first = self.start(1)
-        if not self.service.wait_until(lambda: first.answer or self.service.attempts):
+        if not self.service.wait_until(lambda: bool(first.answer or self.service.attempts)):
             raise GuardProblem("the first call never reached the service")
         return first
 
