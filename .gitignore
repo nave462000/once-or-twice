@@ -1,3 +1,5 @@
 __pycache__/
 *.egg-info/
 build/
+.ruff_cache/
+node_modules/

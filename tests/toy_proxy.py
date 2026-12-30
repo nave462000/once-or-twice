@@ -41,7 +41,8 @@ for line in sys.stdin:
     message = json.loads(line)
     if message.get("method") == "tools/call":
         request = message["params"]["arguments"]
-        same = request.get("idempotency_key") or json.dumps(request, sort_keys=True)
+        request_id = request.get("idempotency_key") or message["params"].get("_meta", {}).get("idempotency-key")
+        same = request_id or json.dumps(request, sort_keys=True)
         if mistake == "refuses everything":
             say({"jsonrpc": "2.0", "id": message["id"], "error": {"code": 1, "message": "planted: no"}})
             continue

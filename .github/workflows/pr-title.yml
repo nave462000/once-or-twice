@@ -1,0 +1,32 @@
+name: pull request title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions: {}
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}  # passed as data, never pasted into the script
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          title = os.environ["PR_TITLE"]
+          if title.startswith('Revert "'):
+              sys.exit(print("An undo keeps the title GitHub gives it."))
+          types = "feat|fix|docs|test|refactor|perf|ci|build|chore"
+          problems = []
+          if not re.match(rf"^({types})(\([a-z0-9][a-z0-9-]*\))?!?: \S", title):
+              problems.append(f"Start with a type and a colon, such as 'fix: ...' or 'docs(readme): ...'. The area in brackets is lowercase, with hyphens. Types: {types.replace('|', ', ')}.")
+          if len(title) > 72:
+              problems.append(f"Keep it to 72 characters. This one has {len(title)}.")
+          if title.endswith("."):
+              problems.append("Leave out the full stop at the end.")
+          if re.search(r"\bwip\b", title, re.I):
+              problems.append("Open a draft pull request instead of writing WIP.")
+          print("\n".join(problems) or "The title is fine.")
+          sys.exit(bool(problems))
+          PY
